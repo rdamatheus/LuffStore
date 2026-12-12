@@ -89,13 +89,13 @@ if(recoveryForm && resetForm){
   recoveryForm.addEventListener('submit',async e=>{
     e.preventDefault();
     const btn=$('button[type="submit"]',recoveryForm);
-    btn.disabled=true; $('#recoveryError').textContent=''; $('#recoveryStatus').textContent='';
+    btn.disabled=true; btn.textContent='Enviando…'; $('#recoveryError').textContent=''; $('#recoveryStatus').textContent='Solicitando o link de recuperação…';
     try{
       const {error}=await supabase.auth.resetPasswordForEmail($('#recoveryEmail').value.trim(),{redirectTo:new URL('/admin/?recover=1','https://luffstore.com.br').href});
       if(error) throw error;
       $('#recoveryStatus').textContent='Se o e-mail estiver cadastrado e habilitado para recuperação, você receberá um link. Confira também o spam.';
-    }catch(error){$('#recoveryError').textContent=authMessage(error);}
-    finally{btn.disabled=false;}
+    }catch(error){$('#recoveryStatus').textContent=''; $('#recoveryError').textContent=authMessage(error);}
+    finally{btn.disabled=false; btn.textContent='Enviar link de recuperação';}
   });
   resetForm.addEventListener('submit',async e=>{
     e.preventDefault(); $('#resetError').textContent='';
