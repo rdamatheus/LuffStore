@@ -2,6 +2,8 @@ import { createClient } from 'npm:@supabase/supabase-js@2.115.0';
 
 const allowedOrigins = new Set([
   'https://rdamatheus.github.io',
+  'https://luffstore.com.br',
+  'https://www.luffstore.com.br',
   'http://localhost:3000',
   'http://127.0.0.1:3000'
 ]);
