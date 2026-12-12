@@ -119,7 +119,7 @@ export function createMarketingMedia({supabase,state,content,esc,canManage,audit
     for(let i=0;i<entries.length;i++){
       if(state.tenant?.id!==tenant||!canManage())throw Error('Sessão ou permissão alterada. Importação interrompida.');
       const a=entries[i];setStatus(status,`Enviando ${i+1}/${entries.length}: ${a.file_name}…`);
-      try{const result=await addAsset(a,tenant);if(result==='added')added++;else duplicate++;}
+      try{const result=await addAsset(a.file?{...a,bytes:await a.file.arrayBuffer()}:a,tenant);if(result==='added')added++;else duplicate++;}
       catch(error){errors.push(`${a.file_name}: ${error.message||error}`);}
     }
     const msg=`${added} vinculado(s), ${duplicate} já existente(s), ${errors.length} falha(s).${errors.length?' '+errors.join(' | '):''}`;
@@ -143,7 +143,7 @@ export function createMarketingMedia({supabase,state,content,esc,canManage,audit
         if(!files.length||files.length>50)throw Error('Selecione de 1 a 50 arquivos.');
         const current=await list(id);let order=Math.max(0,...current.map(x=>x.sort_order));
         const assets=[];
-        for(const f of files){if(f.size>limit)throw Error(f.name+': acima de 50 MB.');const mime_type=inferType(f.name);if(!mime_type)throw Error(f.name+': formato não permitido.');assets.push({content_id:id,file_name:f.name,mime_type,bytes:await f.arrayBuffer(),category,sort_order:order+=10});}
+        for(const f of files){if(f.size>limit)throw Error(f.name+': acima de 50 MB.');const mime_type=inferType(f.name);if(!mime_type)throw Error(f.name+': formato não permitido.');assets.push({content_id:id,file_name:f.name,mime_type,file:f,category,sort_order:order+=10});}
         const result=await importAll(assets,tenant,status);await mount({id});flash(result.msg,result.errors.length?'danger':'');
       }else if(action==='inspect-package'){
         pendingPackage=null;const file=upload.querySelector('[data-media-package]').files?.[0];setStatus(status,'Conferindo manifesto e integridade dos arquivos…');
