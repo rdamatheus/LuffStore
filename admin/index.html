@@ -5,20 +5,37 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0b0b0c">
   <title>LUFF Admin</title>
-  <link rel="stylesheet" href="../css/admin-v03.css?v=20260906-3">
+  <link rel="stylesheet" href="../css/admin-v03.css?v=20261212-4">
 </head>
 <body>
   <section id="loginView" class="login-shell">
     <div class="login-panel">
       <div class="brand-lockup"><span class="brand-name">LUFF</span><span class="brand-sub">STORE</span></div>
       <span class="eyebrow">Painel administrativo</span>
-      <h1>Gestão digital da LUFF</h1>
-      <p class="muted">Acesso exclusivo para usuários criados internamente pela administração.</p>
+      <h1 id="authTitle">Gestão digital da LUFF</h1>
+      <p id="authIntro" class="muted">Acesso exclusivo para usuários criados internamente pela administração.</p>
       <form id="loginForm" class="form-stack">
         <label>E-mail<input id="email" type="email" autocomplete="email" required></label>
-        <label>Senha<input id="password" type="password" autocomplete="current-password" required></label>
+        <label>Senha<span class="password-field"><input id="password" type="password" autocomplete="current-password"  required><button type="button" class="password-toggle" data-password-toggle="password" aria-label="Mostrar senha" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3l18 18"/></svg></button></span></label>
+        <button id="forgotPassword" class="auth-link" type="button">Esqueci minha senha</button>
         <button class="btn primary" type="submit">Entrar</button>
         <p id="loginError" class="error" role="alert"></p>
+        <p id="loginStatus" class="auth-status" role="status"></p>
+      </form>
+      <form id="recoveryForm" class="form-stack" hidden>
+        <label>E-mail<input id="recoveryEmail" type="email" autocomplete="email" required></label>
+        <button class="btn primary" type="submit">Enviar link de recuperação</button>
+        <p id="recoveryStatus" class="auth-status" role="status"></p>
+        <p id="recoveryError" class="error" role="alert"></p>
+        <button id="backToLogin" class="auth-link back" type="button">Voltar para o login</button>
+      </form>
+      <form id="resetForm" class="form-stack" hidden>
+        <label>Nova senha<span class="password-field"><input id="newPassword" type="password" autocomplete="new-password" minlength="10" required><button type="button" class="password-toggle" data-password-toggle="newPassword" aria-label="Mostrar senha" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3l18 18"/></svg></button></span></label>
+        <label>Confirme a nova senha<span class="password-field"><input id="confirmPassword" type="password" autocomplete="new-password" minlength="10" required><button type="button" class="password-toggle" data-password-toggle="confirmPassword" aria-label="Mostrar senha" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/><path class="eye-slash" d="M3 3l18 18"/></svg></button></span></label>
+        <p class="muted">Use pelo menos 10 caracteres.</p>
+        <button class="btn primary" type="submit">Salvar nova senha</button>
+        <p id="resetError" class="error" role="alert"></p>
+        <button id="cancelReset" class="auth-link back" type="button">Voltar para o login</button>
       </form>
     </div>
   </section>
@@ -62,6 +79,6 @@
 
   <dialog id="entityDialog" class="dialog"><form method="dialog" id="entityForm" class="dialog-card"><div class="dialog-head"><div><span class="eyebrow" id="dialogEyebrow">Cadastro</span><h2 id="dialogTitle">Novo item</h2></div><button type="button" id="dialogClose" class="icon-btn" aria-label="Fechar">×</button></div><div id="dialogFields" class="form-grid"></div><div class="dialog-actions"><button type="button" id="dialogCancel" class="btn secondary">Cancelar</button><button type="submit" class="btn primary">Salvar</button></div><p id="dialogError" class="error"></p></form></dialog>
 
-  <script type="module" src="../js/admin-v03.js?v=20260906-3"></script>
+  <script type="module" src="../js/admin-v03.js?v=20261212-4"></script>
 </body>
 </html>
