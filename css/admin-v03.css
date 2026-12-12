@@ -113,3 +113,33 @@
  .dialog-actions{flex-wrap:wrap;padding-bottom:env(safe-area-inset-bottom,0px)}
  .dialog-actions .btn{min-height:44px}
 }
+
+/* Private editorial media gallery. */
+.mk-media-gallery,.mk-media-upload,.mk-media-card,.mk-media-edit{min-width:0;overflow-wrap:anywhere}
+.mk-media-upload{display:grid;gap:12px;padding:15px;background:#faf9f6;border:1px solid var(--line);border-radius:12px;margin:12px 0}
+.mk-media-upload label,.mk-media-edit label{display:grid;gap:6px;font-size:.8rem;font-weight:750;min-width:0}
+.mk-media-upload input,.mk-media-upload select,.mk-media-edit input,.mk-media-edit select{font:inherit;width:100%;min-width:0;max-width:100%;padding:9px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink)}
+.mk-media-upload input[type=file]{font-size:.82rem;padding:9px 6px}
+.mk-media-upload .btn{justify-self:start;min-height:42px}
+.mk-media-status{font-size:.8rem;line-height:1.45;color:#315f49;margin:2px 0;white-space:pre-wrap}
+.mk-media-status:empty{display:none}
+.mk-media-status.media-error{color:var(--danger)}
+.mk-media-group{margin:20px 0}
+.mk-media-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px}
+.mk-media-card{display:flex;flex-direction:column;gap:9px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#faf9f6}
+.mk-media-preview{background:#e9e5dd;border-radius:9px;min-height:100px;aspect-ratio:4/5;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:.8rem;text-align:center;overflow:hidden}
+.mk-media-preview img,.mk-media-preview video{display:block;width:100%;height:100%;object-fit:contain;background:#1b1b1b}
+.mk-media-card>strong{font-size:.86rem;line-height:1.35}
+.mk-media-card>small{font-size:.75rem;color:var(--muted)}
+.mk-media-edit{border-top:1px solid var(--line);display:grid;gap:8px;padding-top:10px;margin-top:auto}
+.mk-media-edit .btn{min-height:38px}
+[data-media-package-summary] ul{margin:6px 0;padding-left:20px;font-size:.82rem}
+@media(max-width:760px){
+ .mk-media-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .mk-media-card{padding:9px}
+ .mk-media-card .row-actions{flex-direction:column;align-items:stretch}
+ .mk-media-card .btn{white-space:normal;min-height:42px}
+ .mk-media-edit input,.mk-media-edit select,.mk-media-upload select{font-size:16px}
+ .mk-media-preview{min-height:70px}
+}
+@media(max-width:390px){.mk-media-grid{grid-template-columns:1fr}}
