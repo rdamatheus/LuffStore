@@ -13,3 +13,15 @@
 .app-shell:not([hidden]){display:grid}
 
 @media(max-width:760px){.app-shell:not([hidden]){display:block}.row-actions{align-items:flex-start}}
+
+/* Login: password visibility and recovery */
+.login-panel .password-field{position:relative;display:block}
+.login-panel .password-field input{padding-right:54px}
+.login-panel .password-toggle{position:absolute;right:5px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:44px;height:44px;border:0;background:transparent;color:#c9c5be;border-radius:8px;padding:0}
+.login-panel .password-toggle svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.login-panel .password-toggle:hover{color:var(--gold-2)}
+.login-panel .auth-link{border:0;background:transparent;color:var(--gold-2);padding:8px 0;justify-self:end;font-size:.85rem;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.login-panel .auth-link.back{justify-self:start}
+.login-panel .auth-status{color:#a9d8b8;font-size:.85rem;line-height:1.5;margin:0}
+.login-panel .auth-status:empty{display:none}
+.login-panel .password-toggle:focus-visible,.login-panel .auth-link:focus-visible{outline:2px solid var(--gold-2);outline-offset:2px}
