@@ -26,9 +26,9 @@ O acesso é restrito a usuários provisionados internamente pela administração
 
 ## Projeto Supabase compartilhado
 
-A LUFF usa temporariamente o mesmo projeto Supabase do Personal OS.
+A LUFF utiliza o projeto compartilhado ativo Croma Hub, com isolamento pelo schema luff e tenant luff-store.
 
-Por isso, provedores de autenticação usados pelo Personal OS não devem ser desabilitados globalmente apenas por causa da LUFF. O isolamento da LUFF é feito no próprio aplicativo e pelas políticas de acesso do schema `luff`.
+Por isso, provedores de autenticação usados pelos demais sistemas não devem ser desabilitados globalmente apenas por causa da LUFF. O isolamento da LUFF é feito no próprio aplicativo e pelas políticas de acesso do schema `luff`.
 
 ## Provisionamento futuro
 
@@ -37,3 +37,9 @@ A gestão de usuários deve ser implementada por backend/Edge Function com autor
 ## Conta owner atual
 
 A conta owner inicialmente vinculada ao tenant foi criada no projeto compartilhado usando Google. Como o painel LUFF agora aceita somente e-mail e senha, essa conta precisa receber uma credencial interna compatível ou ser substituída por uma conta administrativa interna específica da LUFF antes do uso operacional.
+
+## Recuperação de senha — 12/12/2026
+
+O login dispõe de controle de visibilidade e recuperação por e-mail via Supabase Auth. O fluxo solicita o link com redirectTo https://luffstore.com.br/admin/?recover=1 e abre a redefinição somente ao receber PASSWORD_RECOVERY com sessão válida; exige confirmação da senha e pelo menos 10 caracteres, encerra a sessão local após atualização e retorna ao login. A autorização por tenant e RLS permanece inalterada. O formulário não revela se o e-mail existe. Não há cadastro público.
+
+Dependências operacionais: confirmar HTTPS no domínio, adicionar a URL exata acima à lista de Redirect URLs do projeto compartilhado (sem substituir Site URL ou remover URLs de outros sistemas), verificar configuração SMTP e realizar teste real de entrega e redefinição com o proprietário. Não foram alteradas configurações globais de Auth, senhas ou usuários durante a implementação.
