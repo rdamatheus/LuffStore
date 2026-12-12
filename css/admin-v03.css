@@ -27,3 +27,89 @@
 .login-panel .password-toggle:focus-visible,.login-panel .auth-link:focus-visible{outline:2px solid var(--gold-2);outline-offset:2px}
 
 .login-panel .password-toggle[aria-pressed='false'] .eye-slash{display:none}
+
+/* Marketing planner — uses the existing LUFF visual system. */
+.mk-planner,.mk-section,.mk-hero,.mk-campaign-card,.mk-item,.mk-stage{min-width:0;overflow-wrap:anywhere}
+.mk-section h2,.mk-hero h2{font-family:Georgia,"Times New Roman",serif;margin:0 0 .35rem}
+.mk-section h3{margin:1.4rem 0 .6rem;font-size:1rem}
+.mk-hero .panel-head h2{font-size:clamp(1.25rem,2.3vw,1.9rem);margin:.35rem 0}
+.mk-breadcrumb{display:flex;flex-wrap:wrap;margin:0 0 12px}
+.mk-campaign-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}
+.mk-campaign-card{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:16px;padding:18px;background:#faf9f6}
+.mk-campaign-card h3{font-family:Georgia,"Times New Roman",serif;font-size:1.25rem;line-height:1.35;margin:10px 0 4px}
+.mk-campaign-card p{margin:.35rem 0 1rem}
+.mk-campaign-card>.row-actions{margin-top:auto;padding-top:12px}
+.mk-campaign-card>.row-actions .primary{flex:1}
+.mk-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:14px 0}
+.mk-stats>div,.mk-facts>div{background:#f4f2ee;border:1px solid var(--line);border-radius:10px;padding:10px;min-width:0}
+.mk-stats span,.mk-facts span{display:block;color:var(--muted);font-size:.72rem;font-weight:750}
+.mk-stats strong{display:block;font-family:Georgia,"Times New Roman",serif;font-size:1.6rem;margin-top:5px}
+.mk-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0}
+.mk-facts strong{display:block;font-size:.9rem;margin-top:6px;font-weight:750}
+.mk-progress-label,.mk-calendar-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mk-progress-label{color:var(--muted);font-size:.77rem}
+.mk-progress{width:100%;height:10px;display:block;border:0;border-radius:999px;overflow:hidden;margin:8px 0;appearance:none;-webkit-appearance:none;background:#e7e2d9}
+.mk-progress::-webkit-progress-bar{background:#e7e2d9}
+.mk-progress::-webkit-progress-value{background:var(--gold);border-radius:999px}
+.mk-progress::-moz-progress-bar{background:var(--gold);border-radius:999px}
+.mk-tabs{display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid var(--line);padding-top:12px}
+.mk-tab{border:1px solid transparent;background:transparent;padding:10px 12px;border-radius:9px;color:var(--muted);font-weight:800;font-size:.84rem;min-height:42px}
+.mk-tab.active{background:#efe5cf;border-color:#cfb781;color:#58421f}
+.mk-tab:focus-visible,.mk-day:focus-visible,.mk-planner button:focus-visible{outline:2px solid #876523;outline-offset:2px}
+.mk-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}
+.mk-item:last-child{border-bottom:0}
+.mk-item-text{min-width:0;flex:1}
+.mk-item-text strong{display:block;line-height:1.4}
+.mk-item-text .subtle{margin-top:4px;line-height:1.4}
+.mk-search{width:100%;min-width:0;margin-bottom:10px}
+.mk-calendar-head{margin:10px 0 14px}
+.mk-calendar-head>strong{text-align:center;text-transform:none;font-size:.9rem}
+.mk-calendar{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:12px 0 20px}
+.mk-weekday{text-align:center;color:var(--muted);font-size:.7rem;font-weight:750}
+.mk-day{border:1px solid var(--line);background:#fff;border-radius:8px;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;color:var(--ink);font-weight:750;font-size:.83rem;padding:4px;min-width:0}
+.mk-day.has-items{background:#f3ead8;border-color:#e1d3b7}
+.mk-day.selected{background:var(--gold);border-color:#8b6e32;color:#111}
+.mk-day small{font-size:.66rem;font-weight:850;color:#654c22;background:#fff9;border-radius:999px;padding:1px 6px}
+.mk-production{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:12px}
+.mk-stage{padding:12px;background:#faf9f6;border:1px solid var(--line);border-radius:12px}
+.mk-stage>.mk-calendar-head{margin:0 0 6px}
+.mk-stage .mk-item{align-items:flex-start;flex-direction:column}
+.mk-status-list{display:flex;flex-wrap:wrap;gap:8px}
+.mk-status-list>div{display:flex;align-items:center;gap:8px;border:1px solid var(--line);padding:5px 8px;border-radius:8px}
+.mk-note{border:1px solid var(--line);border-radius:11px;margin:8px 0;background:#fff;min-width:0}
+.mk-note summary{cursor:pointer;font-size:.88rem;font-weight:800;padding:14px;overflow-wrap:anywhere;line-height:1.5}
+.mk-note[open]>summary{border-bottom:1px solid var(--line);background:#faf9f6;border-radius:11px 11px 0 0}
+.mk-note-body{padding:14px;display:grid;gap:12px;justify-items:start;min-width:0}
+.mk-read{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;font-size:.88rem;line-height:1.65;user-select:text;-webkit-user-select:text}
+.mk-note-body .mk-read{width:100%}
+.mk-media-link{color:#72531b;text-decoration:underline;overflow-wrap:anywhere;font-size:.87rem}
+.mk-linked{border-top:1px solid var(--line);margin-top:18px}
+.mk-section .panel-head>div:first-child,.mk-hero .panel-head>div:first-child{min-width:0;flex:1}
+/* Dialog controls must fit their grid tracks, including native iOS date inputs. */
+.dialog{max-width:calc(100% - 24px);max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain}
+.dialog-card,.form-grid,.form-grid label{min-width:0}
+.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.form-grid input,.form-grid select,.form-grid textarea{min-width:0;max-width:100%;min-inline-size:0}
+.form-grid input[type="datetime-local"],.form-grid input[type="date"]{display:block;appearance:none;-webkit-appearance:none;min-height:44px;text-align:left}
+.form-grid input[type="datetime-local"]::-webkit-date-and-time-value,.form-grid input[type="date"]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}
+.form-grid textarea{resize:vertical;line-height:1.5}
+@media(max-width:760px){
+ .mk-section,.mk-hero{padding:15px}
+ .mk-section .panel-head,.mk-hero .panel-head{flex-wrap:wrap;gap:10px}
+ .mk-section .panel-head>div:first-child,.mk-hero .panel-head>div:first-child{flex-basis:100%}
+ .mk-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .mk-item{align-items:flex-start;flex-direction:column;gap:8px}
+ .mk-item .row-actions{width:100%}
+ .mk-tabs{gap:4px}
+ .mk-tab{padding:9px 10px;font-size:.8rem}
+ .mk-calendar{gap:3px}
+ .mk-calendar-head .btn{padding:8px 6px}
+ .mk-day{min-height:44px}
+ .mk-facts{gap:7px}
+ .dialog-card{padding:18px}
+ .form-grid{grid-template-columns:minmax(0,1fr)}
+ .form-grid .wide{grid-column:auto}
+ .form-grid input,.form-grid select,.form-grid textarea{font-size:16px}
+ .dialog-actions{flex-wrap:wrap;padding-bottom:env(safe-area-inset-bottom,0px)}
+ .dialog-actions .btn{min-height:44px}
+}
