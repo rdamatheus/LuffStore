@@ -68,7 +68,7 @@ async function leaveRecovery(){
   recoverySession=null; clearRecoveryUrl(); showLogin();
 }
 if(recoveryForm && resetForm){
-  $('[data-password-toggle]').forEach(btn=>btn.addEventListener('click',()=>{
+  $$('[data-password-toggle]').forEach(btn=>btn.addEventListener('click',()=>{
     const field=document.getElementById(btn.dataset.passwordToggle);
     const visible=field.type==='password';
     field.type=visible?'text':'password';
