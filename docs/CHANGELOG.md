@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-12 — Marketing: planner de campanhas (etapa 1)
+
+- Marketing passa a apresentar cards de campanha, progresso de publicação e acesso separado por **Abrir planner** e **Editar**.
+- Planner por campanha com Visão geral, Calendário, Produção, Estratégia e Materiais. Conteúdos vinculados pela FK existente, com consulta restrita ao tenant; a visão geral transversal mantém conteúdos sem campanha.
+- Calendário mensal navegável, filtro de dia e conteúdos sem data. A data editorial não autoriza publicação nem confirma horário real.
+- Detalhe individual de conteúdo para leitura de legenda, status, data e mídia HTTPS cadastrada; edição e criação permanecem restritas a owner/manager. Novo conteúdo dentro de campanha recebe a campanha selecionada.
+- Observações mantidas como fonte original, agrupadas por títulos reconhecíveis, com leitura expansível; prompts existentes e legendas podem ser copiados. Referências sem URL não são tratadas como mídias. Estruturação de materiais por conteúdo fica para etapa futura.
+- Datas e horários editoriais exibidos no fuso America/Sao_Paulo; gravação de alterações converte explicitamente para UTC, mantendo o valor original (inclusive segundos) quando o campo não mudou. Não preencher horário de publicação desconhecido ao editar um registro já publicado.
+- Ajustes de responsividade do planner e dos controles de formulário, incluindo inputs de data no iOS.
+- Sem mudanças de esquema, registros, RLS, usuários, integração social ou publicação externa. Mantidas as campanhas e os 13 conteúdos de dezembro.
+- Versão de assets do admin: 20261212-7. Validação de funções e cenários simulados; validar navegação e layout em produção, em particular Safari/Chrome móvel, após publicação pelo GitHub Pages.
+- Próxima etapa proposta (não implementada): central de produção com materiais estruturados, prompts, referências, produtos e artes por conteúdo.
+
 ## 2026-09-06 — LUFF Admin v0.3 Operacional
 
 ### Login e navegação
