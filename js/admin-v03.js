@@ -1,4 +1,5 @@
 import { supabase, TENANT_SLUG } from './luff-supabase.js';
+import { createMarketingMedia } from './marketing-media.js?v=20261212-8';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -120,6 +121,7 @@ if(recoveryForm && resetForm){
 }
 
 const canManage = () => ['owner','manager'].includes(state.member?.role);
+const marketingMediaUI=createMarketingMedia({supabase,state,content,esc,canManage,audit,flash});
 const isOwner = () => state.member?.role === 'owner';
 const routeFromHash = () => {
   const v = location.hash.replace(/^#/,'').split('?')[0];
@@ -382,7 +384,7 @@ function marketingMedia(i){
 }
 
 function marketingDetail(item,campaign){
-  return `<section class="panel mk-section"><div class="mk-breadcrumb">${marketingButton('back-planner',campaign?.id||'',campaign?'← Voltar ao planner':'← Voltar ao Marketing')}</div><div class="panel-head"><div><span class="kicker">Conteúdo</span><h2>${esc(item.title)}</h2><p>${esc(campaign?.name||'Sem campanha vinculada')}</p></div><div class="row-actions">${marketingBadge(item.status)}${canManage()?marketingButton('edit-content',item.id,'Editar','primary'):''}</div></div><div class="mk-facts"><div><span>Canal</span><strong>${esc(item.channel||'—')}</strong></div><div><span>Formato</span><strong>${esc(item.content_type||'—')}</strong></div><div><span>Data editorial</span><strong>${marketingDate(item.scheduled_at,true)}</strong></div><div><span>Publicação registrada</span><strong>${marketingDate(item.published_at,true)}</strong></div></div><p class="subtle">Horário de Brasília. Data editorial pode ser apenas referência; não confirma horário de publicação.</p><h3>Legenda / roteiro</h3><div class="mk-note-body"><div class="mk-read" data-copy-source>${esc(item.caption||'Nenhuma legenda ou roteiro cadastrado.')}</div>${item.caption?marketingButton('copy-text','','Copiar texto'):''}</div><h3>Mídia</h3>${marketingMedia(item)}${campaign?`<div class="mk-linked"><h3>Materiais e estratégia da campanha</h3><p class="subtle">Prompts, produtos e referências que ainda não estão estruturados individualmente podem ser consultados no planner.</p>${marketingButton('planner-materials',campaign.id,'Abrir materiais')}</div>`:''}</section>`;
+  return `<section class="panel mk-section"><div class="mk-breadcrumb">${marketingButton('back-planner',campaign?.id||'',campaign?'← Voltar ao planner':'← Voltar ao Marketing')}</div><div class="panel-head"><div><span class="kicker">Conteúdo</span><h2>${esc(item.title)}</h2><p>${esc(campaign?.name||'Sem campanha vinculada')}</p></div><div class="row-actions">${marketingBadge(item.status)}${canManage()?marketingButton('edit-content',item.id,'Editar','primary'):''}</div></div><div class="mk-facts"><div><span>Canal</span><strong>${esc(item.channel||'—')}</strong></div><div><span>Formato</span><strong>${esc(item.content_type||'—')}</strong></div><div><span>Data editorial</span><strong>${marketingDate(item.scheduled_at,true)}</strong></div><div><span>Publicação registrada</span><strong>${marketingDate(item.published_at,true)}</strong></div></div><p class="subtle">Horário de Brasília. Data editorial pode ser apenas referência; não confirma horário de publicação.</p><h3>Legenda / roteiro</h3><div class="mk-note-body"><div class="mk-read" data-copy-source>${esc(item.caption||'Nenhuma legenda ou roteiro cadastrado.')}</div>${item.caption?marketingButton('copy-text','','Copiar texto'):''}</div><h3>Galeria de mídias</h3><div data-media-gallery="${esc(item.id)}" aria-live="polite">Carregando mídias…</div>${item.media_url?`<h3>Link externo legado</h3>${marketingMedia(item)}`:''}${campaign?`<div class="mk-linked"><h3>Materiais e estratégia da campanha</h3><p class="subtle">Prompts, produtos e referências que ainda não estão estruturados individualmente podem ser consultados no planner.</p>${marketingButton('planner-materials',campaign.id,'Abrir materiais')}</div>`:''}</section>`;
 }
 
 function marketingPlanner(c,items,params){
@@ -415,7 +417,7 @@ async function renderMarketing(){
   const campaign=campaigns.find(c=>c.id===params.get('campaign'));
   const item=items.find(i=>i.id===params.get('item'));
   if(params.has('item')){
-    if(item){content.innerHTML=marketingDetail(item,campaigns.find(c=>c.id===item.campaign_id));return;}
+    if(item){content.innerHTML=marketingDetail(item,campaigns.find(c=>c.id===item.campaign_id));await marketingMediaUI.mount(item);return;}
     content.innerHTML=`<section class="panel"><p>Conteúdo não encontrado ou sem acesso.</p>${marketingButton('back-marketing','','Voltar ao Marketing')}</section>`;return;
   }
   if(params.has('campaign')){
@@ -424,6 +426,7 @@ async function renderMarketing(){
   }
   const names=new Map(campaigns.map(c=>[c.id,c.name]));
   content.innerHTML=`<section class="panel mk-section"><div class="panel-head"><div><h2>Campanhas</h2><p>Planejamento e acompanhamento de ações comerciais.</p></div>${canManage()?marketingButton('new-campaign','','Nova campanha','primary'):''}</div><div class="mk-campaign-grid">${campaigns.length?campaigns.map(c=>`<article class="mk-campaign-card"><div class="mk-calendar-head"><span class="kicker">Campanha</span>${marketingBadge(c.status)}</div><h3>${esc(c.name)}</h3><p class="subtle">${esc(c.channel||'Multicanal')} · ${marketingDate(c.starts_at)} a ${marketingDate(c.ends_at)}</p>${marketingSummary(items.filter(i=>i.campaign_id===c.id))}<div class="row-actions">${marketingButton('open-planner',c.id,'Abrir planner','primary')}${canManage()?marketingButton('edit-campaign',c.id,'Editar'):''}</div></article>`).join(''):'<div class="empty compact">Nenhuma campanha.</div>'}</div></section><section class="panel mk-section"><div class="panel-head"><div><h2>Todos os conteúdos</h2><p>Visão transversal, incluindo conteúdos sem campanha.</p></div>${canManage()?marketingButton('new-content','','Novo conteúdo','primary'):''}</div><input class="search mk-search" data-filter-input placeholder="Buscar conteúdo ou campanha…" aria-label="Buscar conteúdo ou campanha">${items.length?items.map(i=>`<div data-filter-row="${esc([i.title,names.get(i.campaign_id),i.channel,i.content_type,statusLabels[i.status]].filter(Boolean).join(' ').toLowerCase())}">${marketingItem(i,names.get(i.campaign_id)||'Sem campanha')}</div>`).join(''):'<div class="empty compact">Nenhum conteúdo cadastrado.</div>'}</section>`;
+  content.insertAdjacentHTML('beforeend',marketingMediaUI.importHTML());
 }
 async function renderClients(){ const {data,error}=await supabase.from('customers').select('*').eq('tenant_id',state.tenant.id).order('updated_at',{ascending:false}).limit(500);if(error)throw error;const rows=(data||[]).map(c=>`<tr data-filter-row="${esc(`${c.name} ${c.phone||''} ${c.email||''}`.toLowerCase())}"><td><strong>${esc(c.name)}</strong><div class="subtle">${esc(c.phone||c.email||'Sem contato')}</div></td><td>${esc(c.clothing_size||'—')}</td><td>${esc(c.pants_size||'—')}</td><td>${esc(c.shoe_size||'—')}</td><td>${c.marketing_consent?'Sim':'Não'}</td><td>${canManage()?`<button class="btn small secondary" data-action="edit-client" data-id="${c.id}">Editar</button>`:''}</td></tr>`).join('');content.innerHTML=`<section class="panel"><div class="panel-head"><div><h2>Clientes</h2><p>CRM, tamanhos e preferências.</p></div><div class="toolbar"><input class="search" data-filter-input placeholder="Buscar cliente…">${canManage()?'<button class="btn primary" data-action="new-client">Novo cliente</button>':''}</div></div>${rows?`<div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Roupa</th><th>Calça</th><th>Calçado</th><th>Marketing</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty">Nenhum cliente cadastrado. Quando o Velo for integrado, o CRM poderá ser sincronizado.</div>'}</section>`; }
 
