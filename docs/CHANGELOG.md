@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-12 — Marketing: visualização nativa de mídias (etapa 2.2 simplificada)
+
+- Botão Visualizar abre a mídia original em nova aba, usando o visualizador nativo do navegador (imagem com zoom conforme suporte; vídeo com controles nativos, inclusive tela cheia quando disponível).
+- A abertura da aba ocorre no clique, antes da consulta assíncrona, para reduzir bloqueios no Safari. URL HTTPS assinada por 10 minutos, obtida pelas permissões existentes; aba desvinculada do opener. Falhas fecham a aba vazia e exibem mensagem.
+- Miniaturas, download original, galeria, ordem, arquivos, banco e permissões mantidos. Sem visualizador personalizado.
+- Versão JS: 20261212-9. Testes simulados: imagem, vídeo, erros de autorização, pop-up bloqueado, troca de sessão e rejeição de URL sem HTTPS. Validar abertura nativa no iPhone em produção; a tela cheia física depende dos recursos do navegador.
+- Pendência de baixa prioridade informada pelo responsável: substituir futuramente a capa de 11/12 (1 Polo, 3 Looks) pela versão efetivamente publicada, sem alterar os demais slides. Não executado neste escopo.
+
 ## 2026-12-12 — Marketing: central de mídias privadas (etapa 2.1)
 
 - Criado bucket exclusivo privado `luff-marketing-media` (50 MiB/arquivo, JPEG, PNG, WebP, MP4, WebM) e tabela `luff.marketing_media`, ligada a `marketing_content` pela chave composta conteúdo/tenant existente. Arquivos e metadados isolados por unidade.
