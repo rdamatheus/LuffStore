@@ -1,5 +1,5 @@
 import { supabase, TENANT_SLUG } from './luff-supabase.js';
-import { createMarketingMedia } from './marketing-media.js?v=20261212-8';
+import { createMarketingMedia } from './marketing-media.js?v=20261212-9';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
