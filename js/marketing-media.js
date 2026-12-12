@@ -53,6 +53,27 @@ export function createMarketingMedia({supabase,state,content,esc,canManage,audit
   async function getRow(id){
     const {data,error}=await supabase.from('marketing_media').select('*').eq('tenant_id',state.tenant.id).eq('id',id).single();if(error)throw error;return data;
   }
+  async function openNativeMedia(id){
+    // Open synchronously in the click handler to retain Safari's user activation.
+    const tab=window.open('about:blank','_blank');
+    if(!tab)throw Error('O navegador bloqueou a abertura da mídia. Permita a abertura de novas abas e tente novamente.');
+    try{
+      tab.opener=null;
+      const tenant=state.tenant?.id;
+      const user=state.session?.user?.id;
+      const row=await getRow(id);
+      const {data,error}=await supabase.storage.from(bucket).createSignedUrl(row.object_path,600);
+      if(error)throw error;
+      if(state.tenant?.id!==tenant||state.session?.user?.id!==user)throw Error('Sessão alterada. Abra a mídia novamente.');
+      const url=new URL(data?.signedUrl);
+      if(url.protocol!=='https:')throw Error('Endereço de visualização inválido.');
+      if(tab.closed)throw Error('A aba da mídia foi fechada.');
+      tab.location.replace(url.href);
+    }catch(error){
+      if(!tab.closed)tab.close();
+      throw error;
+    }
+  }
   async function showPreview(row,host){
     const {data,error}=await supabase.storage.from(bucket).createSignedUrl(row.object_path,600);if(error)throw error;if(!host?.isConnected)return;
     const el=document.createElement(row.mime_type.startsWith('image/')?'img':'video');
@@ -156,13 +177,14 @@ export function createMarketingMedia({supabase,state,content,esc,canManage,audit
         if(!pendingPackage||pendingPackage.file!==file)throw Error('Confira o pacote primeiro.');
         const pack=pendingPackage;const result=await importAll(pack.assets,pack.tenant,status);
         if(!result.errors.length)pendingPackage=null;
-      }else if(action==='preview'||action==='download'){
+      }else if(action==='preview'){
+        setStatus(status,'Abrindo mídia…');
+        await openNativeMedia(id);
+        setStatus(status,'');
+      }else if(action==='download'){
         const row=await getRow(id);
-        if(action==='preview')await showPreview(row,card.querySelector('[data-media-preview]'));
-        else{
-          const {data,error}=await supabase.storage.from(bucket).download(row.object_path);if(error)throw error;
-          const url=URL.createObjectURL(data),a=document.createElement('a');a.href=url;a.download=row.file_name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
-        }
+        const {data,error}=await supabase.storage.from(bucket).download(row.object_path);if(error)throw error;
+        const url=URL.createObjectURL(data),a=document.createElement('a');a.href=url;a.download=row.file_name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
         setStatus(status,'');
       }else if(action==='save'){
         ensureManager();const row=await getRow(id),category=card.querySelector('[data-media-edit-category]').value,sort_order=Number(card.querySelector('[data-media-order]').value);
