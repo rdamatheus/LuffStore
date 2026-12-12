@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-12 — Marketing: central de mídias privadas (etapa 2.1)
+
+- Criado bucket exclusivo privado `luff-marketing-media` (50 MiB/arquivo, JPEG, PNG, WebP, MP4, WebM) e tabela `luff.marketing_media`, ligada a `marketing_content` pela chave composta conteúdo/tenant existente. Arquivos e metadados isolados por unidade.
+- RLS: owner/manager ativos podem criar arquivos e organizar categoria/ordem; staff ativo pode consultar e baixar. Anônimos não recebem grants na tabela; não há URL pública nem chave administrativa no frontend. URLs de visualização assinadas por 10 minutos; downloads autenticados.
+- Caminho de objeto: tenant/conteúdo/SHA-256.extensão. Deduplicação por conteúdo/hash; registros existentes não são sobrescritos. Upload somente com sessão autenticada, verificação do formato e hash. Em caso de falha de vínculo, reimportação verifica o objeto existente antes de recuperar metadados.
+- Galeria por conteúdo com categorias Referência, Em produção e Arte final; imagens, reprodução de vídeo, download, múltiplos uploads, classificação e ordem editáveis. Links antigos permanecem como legado. Exclusão de objetos vinculados não é disponibilizada nesta etapa; FK restringe exclusão de conteúdo com mídias.
+- Importador em Marketing > Importar acervo de mídias: pacote ZIP LUFF sem compressão com `manifest.json` e arquivos numerados. Valida tenant, campanha, ID e título dos conteúdos, tamanho, tipo e SHA-256 de todos os arquivos antes de gravar. Importações repetidas não duplicam arquivos nem sobrescrevem a organização. Progresso e falhas por arquivo são exibidos.
+- Acervo recuperado: 4 artes finais localizadas de 11/12; reel v5 e story v2 de 12/12; 32 referências do POST 02 (12 carteiras, 18 cintos/comparações, 2 embalagens). As referências permanecem distintas de artes finais; nenhum status editorial, legenda, data ou registro de publicação é alterado.
+- Migração aplicada no Croma Hub: `20261212212303_luff_marketing_media_private.sql`. Versão do painel `20261212-8`.
+- Validação inicial: bucket privado, RLS e grants restritos confirmados, 13 conteúdos da campanha preservados. O ambiente de execução não possui conectividade ao endpoint de Storage nem sessão de usuário no navegador; a importação efetiva dos 38 arquivos depende do envio do pacote pelo painel autenticado. Não inserir registros de objetos via SQL nem expor os arquivos no Pages.
+- Testar em produção: abrir Marketing, conferir pacote, importar, verificar 38 vínculos (4 + 1 + 1 + 32), visualizar e baixar imagens/vídeos, confirmar ordem e classificação, reimportar para validar deduplicação. Não publicar externamente.
+- Reversão de interface: retornar ao asset anterior (20261212-7) sem apagar o acervo; não remover tabela/bucket sem exportação e aprovação.
+
 ## 2026-12-12 — Marketing: planner de campanhas (etapa 1)
 
 - Marketing passa a apresentar cards de campanha, progresso de publicação e acesso separado por **Abrir planner** e **Editar**.
