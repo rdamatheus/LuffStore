@@ -1,0 +1,177 @@
+export function createMarketingMedia({supabase,state,content,esc,canManage,audit,flash}){
+  const bucket='luff-marketing-media';
+  const types={'image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp','video/mp4':'.mp4','video/webm':'.webm'};
+  const labels={reference:'Referência',draft:'Em produção',final:'Arte final'};
+  const limit=50*1024*1024;
+  const validUUID=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
+  const hash=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+  const btn=(action,label,id='',style='secondary')=>`<button type="button" class="btn small ${style}" data-media-action="${esc(action)}" data-media-id="${esc(id)}">${esc(label)}</button>`;
+  const options=selected=>Object.entries(labels).map(([k,v])=>`<option value="${k}" ${k===selected?'selected':''}>${v}</option>`).join('');
+  const formatSize=n=>n>=1024*1024?`${(n/1024/1024).toFixed(1)} MB`:`${Math.ceil(n/1024)} KB`;
+  let pendingPackage=null;
+  function ensureManager(){if(!canManage()||!state.tenant?.id)throw Error('Sem permissão para alterar mídias.');}
+  function setStatus(node,msg,error=false){if(node?.isConnected){node.textContent=msg;node.classList.toggle('media-error',error);}}
+  function inferType(name){return ({jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',mp4:'video/mp4',webm:'video/webm'})[name.split('.').pop().toLowerCase()];}
+  function validBytes(type,bytes){
+    const b=new Uint8Array(bytes);const ascii=(s,n)=>String.fromCharCode(...b.slice(s,s+n));
+    if(type==='image/jpeg')return b[0]===255&&b[1]===216&&b[2]===255;
+    if(type==='image/png')return b[0]===137&&ascii(1,3)==='PNG'&&b[4]===13&&b[5]===10;
+    if(type==='image/webp')return ascii(0,4)==='RIFF'&&ascii(8,4)==='WEBP';
+    if(type==='video/mp4')return ascii(4,4)==='ftyp';
+    if(type==='video/webm')return b[0]===26&&b[1]===69&&b[2]===223&&b[3]===163;
+    return false;
+  }
+  async function list(contentId){
+    const {data,error}=await supabase.from('marketing_media').select('*').eq('tenant_id',state.tenant.id).eq('content_id',contentId).order('sort_order').order('created_at').order('id');
+    if(error)throw error;return data||[];
+  }
+  async function addAsset({content_id,file_name,mime_type,bytes,sha256,category,sort_order},tenant){
+    ensureManager();if(state.tenant.id!==tenant)throw Error('Unidade alterada. Importação interrompida.');
+    if(!validUUID(content_id)||!types[mime_type]||!labels[category]||typeof file_name!=='string'||!file_name.length||file_name.length>255||bytes.byteLength<1||bytes.byteLength>limit||!validBytes(mime_type,bytes))throw Error('Arquivo inválido ou formato não permitido.');
+    if(!Number.isInteger(sort_order)||sort_order<0||sort_order>2147483647)throw Error('Ordem inválida.');
+    const digest=await hash(bytes);if(sha256&&sha256!==digest)throw Error('Integridade do arquivo não conferiu.');
+    const object_path=`${tenant}/${content_id}/${digest}${types[mime_type]}`;
+    const find=async()=>{const {data,error}=await supabase.from('marketing_media').select('id').eq('tenant_id',tenant).eq('content_id',content_id).eq('sha256',digest).maybeSingle();if(error)throw error;return data;};
+    if(await find())return 'duplicate';
+    const store=supabase.storage.from(bucket);
+    const {error:uploadError}=await store.upload(object_path,new Blob([bytes],{type:mime_type}),{contentType:mime_type,upsert:false,cacheControl:'60'});
+    if(uploadError){
+      if(await find())return 'duplicate';
+      // A prior upload may have completed before its metadata write. Recover only after verifying bytes.
+      const {data:existing,error:downloadError}=await store.download(object_path);
+      if(downloadError||!existing||existing.size!==bytes.byteLength||await hash(await existing.arrayBuffer())!==digest)throw uploadError;
+    }
+    const {data,error}=await supabase.from('marketing_media').insert({tenant_id:tenant,content_id,file_name,mime_type,byte_size:bytes.byteLength,sha256:digest,object_path,category,sort_order}).select('id').single();
+    if(error){if(await find())return 'duplicate';throw Error('Arquivo recebido, mas vínculo não salvo. Reimporte o mesmo arquivo para tentar recuperar o vínculo: '+error.message);}
+    await audit('create','marketing_media',data.id,{content_id,category});
+    return 'added';
+  }
+  function galleryHTML(item,rows){
+    const groups=Object.entries(labels).map(([k,label])=>({k,label,rows:rows.filter(r=>r.category===k)}));
+    return `<div class="mk-media-gallery"><div class="mk-calendar-head"><strong>${rows.length} arquivo(s) privado(s)</strong>${btn('refresh','Atualizar',item.id)}</div><p class="subtle">Arquivos originais, com acesso autenticado. Referências e versões em produção não são artes aprovadas.</p>${canManage()?`<div class="mk-media-upload"><label>Classificação dos novos arquivos<select data-media-category>${options('reference')}</select></label><label>Fotos e vídeos (até 50 MB por arquivo)<input type="file" data-media-files multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"></label>${btn('upload','Enviar arquivos',item.id,'primary')}<p class="mk-media-status" data-media-status role="status"></p></div>`:''}${groups.map(g=>`<section class="mk-media-group"><h3>${g.label} · ${g.rows.length}</h3>${g.rows.length?`<div class="mk-media-grid">${g.rows.map(r=>`<article class="mk-media-card" data-media-row="${esc(r.id)}"><div class="mk-media-preview" data-media-preview="${esc(r.id)}">${r.mime_type.startsWith('image/')?'Prévia de imagem':'Vídeo privado'}</div><strong>${esc(r.file_name)}</strong><small>${esc(formatSize(r.byte_size))} · Ordem ${r.sort_order}</small><div class="row-actions">${btn('preview','Visualizar',r.id)}${btn('download','Baixar original',r.id)}</div>${canManage()?`<div class="mk-media-edit"><label>Classificação<select data-media-edit-category>${options(r.category)}</select></label><label>Ordem<input type="number" min="0" max="2147483647" step="1" value="${r.sort_order}" data-media-order></label>${btn('save','Salvar organização',r.id)}</div>`:''}<p class="mk-media-status" data-media-row-status role="status"></p></article>`).join('')}</div>`:'<p class="subtle">Nenhum arquivo nesta categoria.</p>'}</section>`).join('')}</div>`;
+  }
+  async function getRow(id){
+    const {data,error}=await supabase.from('marketing_media').select('*').eq('tenant_id',state.tenant.id).eq('id',id).single();if(error)throw error;return data;
+  }
+  async function showPreview(row,host){
+    const {data,error}=await supabase.storage.from(bucket).createSignedUrl(row.object_path,600);if(error)throw error;if(!host?.isConnected)return;
+    const el=document.createElement(row.mime_type.startsWith('image/')?'img':'video');
+    el.src=data.signedUrl;
+    if(el.tagName==='IMG'){el.alt=row.file_name;el.loading='lazy';}
+    else{el.controls=true;el.playsInline=true;el.preload='metadata';}
+    host.replaceChildren(el);
+  }
+  async function mount(item){
+    const host=content.querySelector('[data-media-gallery]');
+    if(!host||host.dataset.mediaGallery!==item.id)return;
+    try{const rows=await list(item.id);if(!host.isConnected)return;host.innerHTML=galleryHTML(item,rows);
+      // Load image thumbnails lazily; videos receive signed URLs only on request.
+      const images=rows.filter(r=>r.mime_type.startsWith('image/'));
+      if('IntersectionObserver' in window){
+        const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){observer.unobserve(entry.target);const row=images.find(r=>r.id===entry.target.dataset.mediaPreview);if(row)showPreview(row,entry.target).catch(()=>{if(entry.target.isConnected)entry.target.textContent='Prévia indisponível. Use Visualizar.';});}}),{rootMargin:'100px'});
+        images.forEach(r=>{const target=host.querySelector(`[data-media-preview="${r.id}"]`);if(target)observer.observe(target);});
+        // The observer releases all detached targets when this gallery is removed.
+        const mutation=new MutationObserver(()=>{if(!host.isConnected){observer.disconnect();mutation.disconnect();}});mutation.observe(content,{childList:true,subtree:true});
+      }
+    }catch(error){if(host.isConnected)host.textContent='Não foi possível carregar a galeria: '+(error.message||'erro de acesso');}
+  }
+  function importHTML(){
+    if(!canManage())return '';
+    return `<section class="panel mk-section"><div class="panel-head"><div><h2>Importar acervo de mídias</h2><p>Pacote LUFF com manifesto: vínculo automático de cada arquivo à publicação correta.</p></div></div><div class="mk-media-upload"><label>Selecione o pacote de importação LUFF (.zip)<input type="file" accept=".zip,application/zip" data-media-package></label>${btn('inspect-package','Conferir pacote')}<div data-media-package-summary></div>${btn('import-package','Importar para o acervo','','primary')}<p class="mk-media-status" role="status" data-media-import-status></p></div><p class="subtle">Somente o pacote LUFF preparado para importação. A importação não altera status, legenda, datas ou publicação nas redes sociais.</p></section>`;
+  }
+  function readStoredZip(buffer){
+    if(buffer.byteLength>100*1024*1024)throw Error('Pacote acima de 100 MB.');
+    const view=new DataView(buffer),files=new Map(),decoder=new TextDecoder('utf-8',{fatal:true});
+    let pos=0,total=0;
+    while(pos+4<=view.byteLength&&view.getUint32(pos,true)===0x04034b50){
+      if(pos+30>view.byteLength)throw Error('ZIP truncado.');
+      const flag=view.getUint16(pos+6,true),method=view.getUint16(pos+8,true),compressed=view.getUint32(pos+18,true),size=view.getUint32(pos+22,true),nameLength=view.getUint16(pos+26,true),extraLength=view.getUint16(pos+28,true);
+      if((flag&9)||method!==0||compressed!==size||size>limit)throw Error('Formato de ZIP não suportado. Use o pacote LUFF preparado.');
+      const start=pos+30+nameLength+extraLength,end=start+size;
+      if(end>view.byteLength||pos+30+nameLength>view.byteLength)throw Error('ZIP truncado.');
+      const name=decoder.decode(new Uint8Array(buffer,pos+30,nameLength));
+      if(!/^(manifest\.json|media\/[0-9]{2,4}\.(jpg|jpeg|png|webp|mp4|webm))$/.test(name)||files.has(name))throw Error('Entrada inválida ou duplicada no pacote.');
+      if(++total>201)throw Error('Muitos arquivos no pacote.');
+      files.set(name,buffer.slice(start,end));pos=end;
+    }
+    if(pos+4>view.byteLength||view.getUint32(pos,true)!==0x02014b50)throw Error('Estrutura ZIP inválida.');
+    return files;
+  }
+  async function inspectPackage(file){
+    ensureManager();
+    if(!file||file.size>100*1024*1024)throw Error('Selecione o pacote LUFF de até 100 MB.');
+    const files=readStoredZip(await file.arrayBuffer());
+    if(!files.has('manifest.json'))throw Error('Manifesto ausente.');
+    const manifest=JSON.parse(new TextDecoder().decode(files.get('manifest.json')));
+    const tenant=state.tenant.id;
+    if(manifest.format!=='luff-marketing-media-v1'||manifest.tenant_id!==tenant||!validUUID(manifest.campaign_id)||!Array.isArray(manifest.assets)||manifest.assets.length<1||manifest.assets.length>200||files.size!==manifest.assets.length+1)throw Error('Manifesto incompatível com esta unidade.');
+    const {data,error}=await supabase.from('marketing_content').select('id,title').eq('tenant_id',tenant).eq('campaign_id',manifest.campaign_id);if(error)throw error;
+    const known=new Map((data||[]).map(x=>[x.id,x.title])),used=new Set(),hashes=new Set(),assets=[];
+    for(const a of manifest.assets){
+      const bytes=files.get(a.path),key=a.content_id+':'+a.sha256;
+      if(!known.has(a.content_id)||known.get(a.content_id)!==a.title||!bytes||used.has(a.path)||hashes.has(key)||!types[a.mime_type]||!labels[a.category]||!Number.isInteger(a.sort_order)||a.sort_order<0||a.sort_order>2147483647||typeof a.file_name!=='string'||!a.file_name.length||a.file_name.length>255||bytes.byteLength!==a.byte_size||!validBytes(a.mime_type,bytes)||await hash(bytes)!==a.sha256)throw Error('Arquivo ou vínculo inválido: '+String(a.file_name||''));
+      used.add(a.path);hashes.add(key);assets.push({...a,bytes});
+    }
+    return {tenant,assets,file};
+  }
+  async function importAll(entries,tenant,status){
+    let added=0,duplicate=0,errors=[];
+    for(let i=0;i<entries.length;i++){
+      if(state.tenant?.id!==tenant||!canManage())throw Error('Sessão ou permissão alterada. Importação interrompida.');
+      const a=entries[i];setStatus(status,`Enviando ${i+1}/${entries.length}: ${a.file_name}…`);
+      try{const result=await addAsset(a,tenant);if(result==='added')added++;else duplicate++;}
+      catch(error){errors.push(`${a.file_name}: ${error.message||error}`);}
+    }
+    const msg=`${added} vinculado(s), ${duplicate} já existente(s), ${errors.length} falha(s).${errors.length?' '+errors.join(' | '):''}`;
+    setStatus(status,msg,errors.length>0);
+    return {added,duplicate,errors,msg};
+  }
+  content.addEventListener('change',e=>{
+    if(e.target.matches('[data-media-package]')){pendingPackage=null;const box=e.target.closest('.mk-media-upload');box.querySelector('[data-media-package-summary]').textContent='';setStatus(box.querySelector('[data-media-import-status]'),'Confira o pacote antes de importar.');}
+  });
+  content.addEventListener('click',async e=>{
+    const b=e.target.closest('[data-media-action]');if(!b||b.disabled)return;
+    const action=b.dataset.mediaAction,id=b.dataset.mediaId;
+    const upload=b.closest('.mk-media-upload'),card=b.closest('[data-media-row]'),host=b.closest('[data-media-gallery]');
+    const status=upload?.querySelector('[data-media-status],[data-media-import-status]')||card?.querySelector('[data-media-row-status]');
+    b.disabled=true;
+    const controls=upload?Array.from(upload.querySelectorAll('input,select,button')):[];controls.forEach(el=>el.disabled=true);
+    try{
+      if(action==='refresh'){await mount({id});}
+      else if(action==='upload'){
+        ensureManager();const tenant=state.tenant.id,files=Array.from(upload.querySelector('[data-media-files]').files||[]),category=upload.querySelector('[data-media-category]').value;
+        if(!files.length||files.length>50)throw Error('Selecione de 1 a 50 arquivos.');
+        const current=await list(id);let order=Math.max(0,...current.map(x=>x.sort_order));
+        const assets=[];
+        for(const f of files){if(f.size>limit)throw Error(f.name+': acima de 50 MB.');const mime_type=inferType(f.name);if(!mime_type)throw Error(f.name+': formato não permitido.');assets.push({content_id:id,file_name:f.name,mime_type,bytes:await f.arrayBuffer(),category,sort_order:order+=10});}
+        const result=await importAll(assets,tenant,status);await mount({id});flash(result.msg,result.errors.length?'danger':'');
+      }else if(action==='inspect-package'){
+        pendingPackage=null;const file=upload.querySelector('[data-media-package]').files?.[0];setStatus(status,'Conferindo manifesto e integridade dos arquivos…');
+        const pack=await inspectPackage(file);pendingPackage=pack;
+        const counts=new Map();pack.assets.forEach(a=>counts.set(a.title,(counts.get(a.title)||0)+1));
+        upload.querySelector('[data-media-package-summary]').innerHTML=`<strong>${pack.assets.length} arquivos conferidos</strong><ul>${[...counts].map(([title,n])=>`<li>${esc(title)}: ${n}</li>`).join('')}</ul>`;
+        setStatus(status,'Pacote validado. Clique em Importar para gravar os arquivos.');
+      }else if(action==='import-package'){
+        ensureManager();const file=upload.querySelector('[data-media-package]').files?.[0];
+        if(!pendingPackage||pendingPackage.file!==file)throw Error('Confira o pacote primeiro.');
+        const pack=pendingPackage;const result=await importAll(pack.assets,pack.tenant,status);
+        if(!result.errors.length)pendingPackage=null;
+      }else if(action==='preview'||action==='download'){
+        const row=await getRow(id);
+        if(action==='preview')await showPreview(row,card.querySelector('[data-media-preview]'));
+        else{
+          const {data,error}=await supabase.storage.from(bucket).download(row.object_path);if(error)throw error;
+          const url=URL.createObjectURL(data),a=document.createElement('a');a.href=url;a.download=row.file_name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+        }
+        setStatus(status,'');
+      }else if(action==='save'){
+        ensureManager();const row=await getRow(id),category=card.querySelector('[data-media-edit-category]').value,sort_order=Number(card.querySelector('[data-media-order]').value);
+        if(!labels[category]||!Number.isInteger(sort_order)||sort_order<0||sort_order>2147483647)throw Error('Classificação ou ordem inválida.');
+        const {error}=await supabase.from('marketing_media').update({category,sort_order}).eq('tenant_id',state.tenant.id).eq('id',id).select('id').single();if(error)throw error;
+        await audit('update','marketing_media',id,{category,sort_order});await mount({id:row.content_id});
+      }
+    }catch(error){if(status?.isConnected)setStatus(status,error.message||'Falha na operação.',true);else flash(error.message||'Falha na operação.','danger');}
+    finally{b.disabled=false;controls.forEach(el=>el.disabled=false);}
+  });
+  return {mount,importHTML};
+}
