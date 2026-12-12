@@ -26,6 +26,98 @@ const entityForm = $('#entityForm');
 const dialogFields = $('#dialogFields');
 const dialogError = $('#dialogError');
 let dialogSubmit = null;
+let recoverySession = null;
+const recoveryRequested = new URLSearchParams(location.search).get('recover') === '1';
+const recoveryForm = $('#recoveryForm');
+const resetForm = $('#resetForm');
+const authTitle = $('#authTitle');
+const authIntro = $('#authIntro');
+
+function authMode(mode){
+  if(!recoveryForm || !resetForm) return;
+  loginView.hidden=false; app.hidden=true;
+  loginForm.hidden=mode!=='login';
+  recoveryForm.hidden=mode!=='request';
+  resetForm.hidden=mode!=='reset';
+  authTitle.textContent=mode==='reset'?'Definir nova senha':mode==='request'?'Recuperar senha':'Gestão digital da LUFF';
+  authIntro.textContent=mode==='reset'?'Digite e confirme sua nova senha.':mode==='request'?'Informe o e-mail cadastrado para receber um link seguro de recuperação.':'Acesso exclusivo para usuários criados internamente pela administração.';
+}
+function authMessage(error){
+  const msg=String(error?.message||'');
+  if(error?.code==='invalid_credentials'||/invalid login credentials/i.test(msg)) return 'E-mail ou senha inválidos.';
+  if(/load failed|failed to fetch|network|fetch failed/i.test(msg)) return 'Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.';
+  if(error?.status===429||/rate limit|too many|security purposes/i.test(msg)) return 'Aguarde alguns instantes antes de tentar novamente.';
+  if(/expired|invalid.*(token|link)|otp_expired/i.test(msg)) return 'Link inválido ou expirado. Solicite outro link.';
+  return 'Não foi possível concluir a operação. Tente novamente.';
+}
+function clearRecoveryUrl(){
+  const url=new URL(location.href);
+  url.searchParams.delete('recover'); url.searchParams.delete('code'); url.hash='';
+  history.replaceState(null,'',url.pathname+url.search);
+}
+function hidePassword(input){
+  input.type='password';
+  const btn=document.querySelector('[data-password-toggle="'+input.id+'"]');
+  if(btn){btn.setAttribute('aria-label','Mostrar senha');btn.setAttribute('aria-pressed','false');}
+}
+async function leaveRecovery(){
+  if(recoverySession){
+    const {error}=await supabase.auth.signOut({scope:'local'});
+    if(error) throw error;
+  }
+  recoverySession=null; clearRecoveryUrl(); showLogin();
+}
+if(recoveryForm && resetForm){
+  $('[data-password-toggle]').forEach(btn=>btn.addEventListener('click',()=>{
+    const field=document.getElementById(btn.dataset.passwordToggle);
+    const visible=field.type==='password';
+    field.type=visible?'text':'password';
+    btn.setAttribute('aria-pressed',String(visible));
+    btn.setAttribute('aria-label',visible?'Ocultar senha':'Mostrar senha');
+  }));
+  $('#forgotPassword').addEventListener('click',()=>{
+    $('#recoveryEmail').value=$('#email').value;
+    $('#recoveryStatus').textContent=''; $('#recoveryError').textContent='';
+    authMode('request'); $('#recoveryEmail').focus();
+  });
+  $('#backToLogin').addEventListener('click',async()=>{
+    try{await leaveRecovery();}catch(e){$('#recoveryError').textContent=authMessage(e);}
+  });
+  $('#cancelReset').addEventListener('click',async()=>{
+    try{await leaveRecovery();}catch(e){$('#resetError').textContent=authMessage(e);}
+  });
+  recoveryForm.addEventListener('submit',async e=>{
+    e.preventDefault();
+    const btn=$('button[type="submit"]',recoveryForm);
+    btn.disabled=true; $('#recoveryError').textContent=''; $('#recoveryStatus').textContent='';
+    try{
+      const {error}=await supabase.auth.resetPasswordForEmail($('#recoveryEmail').value.trim(),{redirectTo:new URL('/admin/?recover=1','https://luffstore.com.br').href});
+      if(error) throw error;
+      $('#recoveryStatus').textContent='Se o e-mail estiver cadastrado e habilitado para recuperação, você receberá um link. Confira também o spam.';
+    }catch(error){$('#recoveryError').textContent=authMessage(error);}
+    finally{btn.disabled=false;}
+  });
+  resetForm.addEventListener('submit',async e=>{
+    e.preventDefault(); $('#resetError').textContent='';
+    const password=$('#newPassword').value;
+    if(password.length<10){$('#resetError').textContent='Use pelo menos 10 caracteres.';return;}
+    if(password!==$('#confirmPassword').value){$('#resetError').textContent='As senhas não coincidem.';return;}
+    if(!recoverySession){$('#resetError').textContent='Link inválido ou expirado. Solicite outro link.';return;}
+    const btn=$('button[type="submit"]',resetForm);btn.disabled=true;
+    try{
+      const {data:{session},error:sessionError}=await supabase.auth.getSession();
+      if(sessionError||!session||session.user.id!==recoverySession.user.id)throw new Error('Expired recovery token');
+      const {error}=await supabase.auth.updateUser({password});
+      if(error)throw error;
+      $('#newPassword').value='';$('#confirmPassword').value='';
+      const {error:signOutError}=await supabase.auth.signOut({scope:'local'});
+      if(signOutError){$('#resetError').textContent='Senha atualizada. Não foi possível encerrar a sessão; feche esta aba e entre novamente.';return;}
+      recoverySession=null;clearRecoveryUrl();showLogin();
+      $('#loginStatus').textContent='Senha atualizada. Entre com sua nova senha.';
+    }catch(error){$('#resetError').textContent=authMessage(error);}
+    finally{btn.disabled=false;}
+  });
+}
 
 const canManage = () => ['owner','manager'].includes(state.member?.role);
 const isOwner = () => state.member?.role === 'owner';
@@ -56,6 +148,12 @@ async function audit(action, entityType, entityId=null, metadata={}){
 
 async function bootstrapSession(){
   const {data:{session},error}=await supabase.auth.getSession();
+  if(recoverySession) return;
+  if(recoveryRequested && recoveryForm){
+    authMode('request');
+    $('#recoveryError').textContent='Se o link não abrir a tela de nova senha, solicite outro link de recuperação.';
+    return;
+  }
   if(error || !session) return showLogin();
   try { await authorize(session); } catch(e){ console.error(e); await supabase.auth.signOut(); showLogin('Sua conta não possui acesso ativo ao painel LUFF.'); }
 }
@@ -73,7 +171,12 @@ async function authorize(session){
 }
 
 function showLogin(message=''){
+  state.session=null; state.member=null; state.tenant=null;
   app.hidden=true; loginView.hidden=false; loginError.textContent=message;
+  authMode('login');
+  if($('#loginStatus')) $('#loginStatus').textContent='';
+  $('#password').value=''; hidePassword($('#password'));
+  if(resetForm){$('#newPassword').value='';$('#confirmPassword').value='';hidePassword($('#newPassword'));hidePassword($('#confirmPassword'));}
   if(location.hash) history.replaceState(null,'',location.pathname+location.search);
 }
 function showApp(){
@@ -91,7 +194,7 @@ function navigate(view, replace=false){
 }
 
 loginForm.addEventListener('submit', async e=>{
-  e.preventDefault(); loginError.textContent='';
+  e.preventDefault(); loginError.textContent=''; if($('#loginStatus')) $('#loginStatus').textContent='';
   const btn=$('button[type="submit"]',loginForm); btn.disabled=true; btn.textContent='Entrando…';
   try{
     const {data,error}=await supabase.auth.signInWithPassword({email:$('#email').value.trim(),password:$('#password').value});
@@ -102,7 +205,7 @@ loginForm.addEventListener('submit', async e=>{
     await renderView('dashboard');
   }catch(error){
     console.error(error);
-    loginError.textContent=error?.message==='Invalid login credentials'?'E-mail ou senha inválidos.':(error?.message||'Não foi possível entrar.');
+    loginError.textContent=authMessage(error);
   }finally{ btn.disabled=false; btn.textContent='Entrar'; }
 });
 
@@ -259,7 +362,13 @@ content.addEventListener('click',async e=>{
 });
 
 supabase.auth.onAuthStateChange((event,session)=>{
-  if(event==='SIGNED_OUT') showLogin();
+  if(event==='PASSWORD_RECOVERY' && session && resetForm){
+    recoverySession=session;
+    $('#resetError').textContent='';
+    authMode('reset');
+    return;
+  }
+  if(event==='SIGNED_OUT'){ recoverySession=null; showLogin(); }
   if(event==='TOKEN_REFRESHED'&&session) state.session=session;
 });
 
