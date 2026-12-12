@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-12 — Marketing: expansão de mídia dentro do painel (revisão 2.2)
+
+- Substitui a abertura em nova aba, que no celular solicitava download, por um diálogo nativo do navegador ocupando a área útil da tela, com fundo escuro e botão X.
+- Imagens exibidas inteiras, sem recortes; vídeos utilizam controles nativos, áudio e tela cheia quando suportada. Sem download automático, sem nova aba e sem alterar arquivos originais.
+- Fecha por X ou Escape, interrompe reprodução e libera a fonte de mídia; fecha também em navegação e encerramento de sessão. Retorna à galeria existente.
+- URL HTTPS assinada de curta duração (10 minutos), como nas miniaturas; nenhuma alteração de armazenamento, banco, permissões, organização ou download manual.
+- Versão 20261212-10. Testes simulados de abertura/fechamento de foto/vídeo, interrupção de áudio, falha de autorização, fechamento durante carregamento e mudança de sessão aprovados. Homologar no iPhone em produção.
+- Capa incorreta de 11/12 continua como pendência futura.
+
 ## 2026-12-12 — Marketing: visualização nativa de mídias (etapa 2.2 simplificada)
 
 - Botão Visualizar abre a mídia original em nova aba, usando o visualizador nativo do navegador (imagem com zoom conforme suporte; vídeo com controles nativos, inclusive tela cheia quando disponível).
