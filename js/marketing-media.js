@@ -53,25 +53,65 @@ export function createMarketingMedia({supabase,state,content,esc,canManage,audit
   async function getRow(id){
     const {data,error}=await supabase.from('marketing_media').select('*').eq('tenant_id',state.tenant.id).eq('id',id).single();if(error)throw error;return data;
   }
-  async function openNativeMedia(id){
-    // Open synchronously in the click handler to retain Safari's user activation.
-    const tab=window.open('about:blank','_blank');
-    if(!tab)throw Error('O navegador bloqueou a abertura da mídia. Permita a abertura de novas abas e tente novamente.');
+  let activeViewer=null;
+  function closeViewer(){
+    const viewer=activeViewer;
+    if(!viewer)return;
+    activeViewer=null;
+    const {dialog,media,trigger}=viewer;
+    if(media){
+      if(media.tagName==='VIDEO')media.pause();
+      media.removeAttribute('src');
+      if(media.tagName==='VIDEO')media.load();
+    }
+    if(dialog.open)dialog.close();
+    dialog.remove();
+    if(trigger?.isConnected&&!trigger.disabled)trigger.focus({preventScroll:true});
+  }
+  async function openMediaViewer(id,trigger){
+    closeViewer();
+    const tenant=state.tenant?.id,user=state.session?.user?.id;
+    if(!tenant||!user)throw Error('Sessão indisponível. Entre novamente.');
+    const dialog=document.createElement('dialog');
+    if(typeof dialog.showModal!=='function')throw Error('Seu navegador não suporta a visualização ampliada. Atualize o navegador.');
+    dialog.className='mk-media-viewer';
+    dialog.setAttribute('aria-label','Visualização de mídia');
+    const close=document.createElement('button');
+    close.type='button';close.className='mk-media-viewer-close';close.textContent='×';close.setAttribute('aria-label','Fechar visualização');
+    const stage=document.createElement('div');stage.className='mk-media-viewer-stage';
+    const message=document.createElement('p');message.className='mk-media-viewer-message';message.setAttribute('role','status');message.textContent='Carregando mídia…';
+    stage.append(message);dialog.append(close,stage);
+    const viewer={dialog,trigger,media:null};
+    activeViewer=viewer;
+    close.addEventListener('click',closeViewer);
+    dialog.addEventListener('cancel',e=>{e.preventDefault();if(activeViewer===viewer)closeViewer();});
+    dialog.addEventListener('close',()=>{if(activeViewer===viewer)closeViewer();});
     try{
-      tab.opener=null;
-      const tenant=state.tenant?.id;
-      const user=state.session?.user?.id;
+      document.body.append(dialog);
+      dialog.showModal();
+      close.focus({preventScroll:true});
       const row=await getRow(id);
+      if(activeViewer!==viewer)return;
       const {data,error}=await supabase.storage.from(bucket).createSignedUrl(row.object_path,600);
+      if(activeViewer!==viewer)return;
       if(error)throw error;
-      if(state.tenant?.id!==tenant||state.session?.user?.id!==user)throw Error('Sessão alterada. Abra a mídia novamente.');
+      if(state.tenant?.id!==tenant||state.session?.user?.id!==user){closeViewer();return;}
       const url=new URL(data?.signedUrl);
       if(url.protocol!=='https:')throw Error('Endereço de visualização inválido.');
-      if(tab.closed)throw Error('A aba da mídia foi fechada.');
-      tab.location.replace(url.href);
+      const isImage=row.mime_type.startsWith('image/');
+      const el=document.createElement(isImage?'img':'video');
+      viewer.media=el;
+      if(isImage)el.alt=row.file_name;
+      else{el.controls=true;el.playsInline=true;el.preload='metadata';el.setAttribute('aria-label',row.file_name);}
+      el.addEventListener('error',()=>{if(activeViewer===viewer){message.textContent='Não foi possível exibir a mídia. Feche e tente novamente.';el.hidden=true;message.hidden=false;}});
+      message.hidden=true;stage.append(el);
+      el.src=url.href;
     }catch(error){
-      if(!tab.closed)tab.close();
-      throw error;
+      if(activeViewer===viewer){
+        if(!dialog.open){closeViewer();throw error;}
+        message.textContent=error.message||'Não foi possível carregar a mídia.';
+        message.hidden=false;
+      }
     }
   }
   async function showPreview(row,host){
@@ -179,7 +219,7 @@ export function createMarketingMedia({supabase,state,content,esc,canManage,audit
         if(!result.errors.length)pendingPackage=null;
       }else if(action==='preview'){
         setStatus(status,'Abrindo mídia…');
-        await openNativeMedia(id);
+        await openMediaViewer(id,b);
         setStatus(status,'');
       }else if(action==='download'){
         const row=await getRow(id);
@@ -195,5 +235,5 @@ export function createMarketingMedia({supabase,state,content,esc,canManage,audit
     }catch(error){if(status?.isConnected)setStatus(status,error.message||'Falha na operação.',true);else flash(error.message||'Falha na operação.','danger');}
     finally{b.disabled=false;controls.forEach(el=>el.disabled=false);}
   });
-  return {mount,importHTML};
+  return {mount,importHTML,closeViewer};
 }
