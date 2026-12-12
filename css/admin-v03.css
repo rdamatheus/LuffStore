@@ -25,3 +25,5 @@
 .login-panel .auth-status{color:#a9d8b8;font-size:.85rem;line-height:1.5;margin:0}
 .login-panel .auth-status:empty{display:none}
 .login-panel .password-toggle:focus-visible,.login-panel .auth-link:focus-visible{outline:2px solid var(--gold-2);outline-offset:2px}
+
+.login-panel .password-toggle[aria-pressed='false'] .eye-slash{display:none}
