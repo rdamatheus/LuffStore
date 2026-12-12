@@ -1,5 +1,5 @@
 import { supabase, TENANT_SLUG } from './luff-supabase.js';
-import { createMarketingMedia } from './marketing-media.js?v=20261212-9';
+import { createMarketingMedia } from './marketing-media.js?v=20261212-10';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -173,6 +173,7 @@ async function authorize(session){
 }
 
 function showLogin(message=''){
+  marketingMediaUI.closeViewer();
   state.session=null; state.member=null; state.tenant=null;
   app.hidden=true; loginView.hidden=false; loginError.textContent=message;
   authMode('login');
@@ -216,6 +217,7 @@ $$('.nav-item').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.vie
 window.addEventListener('popstate',()=>state.session&&renderView(routeFromHash()));
 
 async function renderView(view){
+  marketingMediaUI.closeViewer();
   if(view==='logs'&&!isOwner()) view='dashboard'; state.view=view;
   $$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
   const [eyebrow,title]=viewMeta[view]||['LUFF Digital','Painel'];
@@ -522,6 +524,7 @@ content.addEventListener('click',async e=>{
 
 supabase.auth.onAuthStateChange((event,session)=>{
   if(event==='PASSWORD_RECOVERY' && session && resetForm){
+    marketingMediaUI.closeViewer();
     recoverySession=session;
     $('#resetError').textContent='';
     authMode('reset');
