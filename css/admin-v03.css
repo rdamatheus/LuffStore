@@ -235,3 +235,7 @@
  .mk-final-total{max-width:65px;text-align:right}
  .mk-fold-body{padding:8px}
 }
+
+/* Marketing navigation only: retain a scrollable workspace below the mobile menu. */
+.content[data-mk-workspace="true"]{min-height:100vh;min-height:100dvh}
+.content[data-mk-workspace="true"] .mk-toast{position:fixed;z-index:30;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));width:max-content;max-width:min(90vw,540px);max-height:35vh;overflow:auto;box-shadow:0 4px 18px #0002;margin:0}
