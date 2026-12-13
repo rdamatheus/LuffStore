@@ -239,3 +239,30 @@
 /* Admin workspace: keep content reachable below the mobile navigation. */
 .content[data-admin-workspace="true"]{min-height:100vh;min-height:100dvh}
 .content[data-admin-workspace="true"] .admin-toast{position:fixed;z-index:30;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));width:max-content;max-width:min(90vw,540px);max-height:35vh;overflow:auto;box-shadow:0 4px 18px #0002;margin:0}
+
+/* Admin mobile drawer. Classic layout remains the default without JavaScript. */
+.admin-menu-toggle,.admin-menu-close,.admin-menu-mode{font:inherit;cursor:pointer}
+.admin-menu-toggle,.admin-menu-close{width:44px;height:44px;min-width:44px;display:grid;place-items:center;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--ink);padding:0}
+.admin-menu-close{background:#222;color:#fff;border-color:#494239;font-size:1.7rem;line-height:1}
+.admin-menu-mode{padding:12px 8px;margin:8px 0 0;background:transparent;color:var(--gold-2);border:1px solid #494239;border-radius:10px;min-height:44px;font-size:.82rem;font-weight:750}
+.admin-menu-toggle:focus-visible,.admin-menu-close:focus-visible,.admin-menu-mode:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+@media(max-width:760px){
+ .app-shell.admin-menu-compact:not([hidden]){display:block}
+ .admin-menu-compact .sidebar{display:none;position:fixed;inset:0 auto 0 0;width:min(86vw,330px);height:100vh;height:100dvh;max-height:100dvh;z-index:42;box-shadow:12px 0 40px #0004;overflow-y:auto;overscroll-behavior:contain;padding:calc(12px + env(safe-area-inset-top,0px)) 12px calc(12px + env(safe-area-inset-bottom,0px));border-right:1px solid #242426}
+ .admin-menu-compact.admin-menu-open .sidebar{display:flex}
+ .admin-menu-compact .sidebar-brand{align-items:center;gap:6px;padding:4px 0 12px;flex-shrink:0}
+ .admin-menu-compact .sidebar-brand small{margin-left:auto;font-size:.6rem}
+ .admin-menu-compact .sidebar-brand .brand-name{font-size:1.45rem}
+ .admin-menu-compact .nav{display:grid;grid-template-columns:1fr;flex:1 1 auto;min-height:0;overflow:visible}
+ .admin-menu-compact .nav-label{padding:10px 10px 4px}
+ .admin-menu-compact .nav-item{min-height:44px;padding:10px}
+ .admin-menu-compact .sidebar-foot{margin-top:10px;flex-shrink:0}
+ .admin-menu-compact .admin-menu-mode{flex-shrink:0}
+ .admin-menu-compact .admin-menu-backdrop{display:block;position:fixed;inset:0;z-index:41;background:#0008;border:0;width:100%;height:100%;touch-action:none}
+ .admin-menu-compact .topbar{position:sticky;top:0;z-index:10;min-height:0;display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center;gap:5px 10px;padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px}
+ .admin-menu-compact .topbar h1{font-size:1.3rem;margin:2px 0 0;line-height:1.2}
+ .admin-menu-compact .topbar .eyebrow{font-size:.65rem}
+ .admin-menu-compact .topbar-actions{grid-column:2;gap:6px;min-width:0}
+ .admin-menu-compact .topbar-actions .status{padding:4px 7px;font-size:.64rem}
+ html.admin-menu-lock{overflow:hidden}
+}
