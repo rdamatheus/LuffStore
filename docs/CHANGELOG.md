@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-13 — LUFF Labs 4.2 · Central de trabalho (20261213-21)
+
+- Ativação local em LUFF Labs → Permitir experimentos → Central de trabalho → Salvar e aplicar. Abra Visão geral. Para voltar, desmarque o recurso ou restaure o modo estável. Emergência em /admin/?labs=off#dashboard. Demais experimentos indisponíveis.
+- Resumo acima dos indicadores existentes. Hoje e os sete dias seguintes usam datas editoriais de Brasília. Pendências incluem datas anteriores a hoje e posts, stories e reels em produção, prontos ou agendados sem arte final vinculada nem URL. Um item pode aparecer em mais de uma seção. Publicados e arquivados ficam de fora.
+- Aguardando aprovação é uma sugestão de revisão dos itens prontos. Não cria etapa nem registra decisão. Retomada usa os três últimos acessos da sessão, sem persistência adicional. Ações rápidas abrem os módulos existentes.
+- Duas leituras restritas à loja e às permissões da sessão. Resultados incompletos ou indisponíveis geram aviso. Sem alterações de banco, políticas, integrações ou vitrine.
+- Validação local em Chromium com dados simulados, larguras de 320, 390 e 1360 px, ativação, contagens, escape de títulos, atalhos, histórico, mídia incompleta, modo de segurança e restauração. Validação autenticada em produção e no iPhone pendente.
+
 ## 2026-12-13 — Admin UX: etapa 4.1, LUFF Labs e reversão
 
 - Autorização: iniciar a evolução avançada pelo LUFF Labs, preservando a versão 20261213-19, homologada (12/12 melhorias, 20/20 testes). Base técnica exata: 5c9770ebff8d33b833f14a9a690ff59f45efd627.

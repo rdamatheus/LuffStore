@@ -487,7 +487,7 @@ applyAdminTheme();
 const adminLabsKey='luff-admin-labs-v1';
 const adminLabsSafeMode=new URLSearchParams(location.search).get('labs')==='off';
 const adminLabsRegistry=Object.freeze([
- Object.freeze({id:'workspace',title:'Central de trabalho',description:'Prioridades e início personalizado.',available:false}),
+ Object.freeze({id:'workspace',title:'Central de trabalho',description:'Agenda, pendências e acessos recentes na Visão geral.',available:true}),
  Object.freeze({id:'planner',title:'Planner avançado',description:'Agenda unificada, filtros salvos e novas visualizações.',available:false}),
  Object.freeze({id:'studio',title:'Estúdio de conteúdo',description:'Conferência, prévias e biblioteca de mídias.',available:false}),
  Object.freeze({id:'appExperience',title:'Experiência de aplicativo',description:'Preferências, conexão e ajustes de interface.',available:false})
@@ -652,7 +652,81 @@ async function renderDashboard(request){
   <div class="metric-grid">${metric('Produtos',products,`${published} publicados`)}${metric('Categorias',categories,'Taxonomia LUFF')}${metric('Clientes',clients,'CRM interno')}${metric('Campanhas',campaigns,'Marketing')}</div>
   <div class="split"><section class="panel"><div class="panel-head"><div><h2>Prontidão</h2><p>Estado atual dos módulos.</p></div></div><div class="mini-list"><div class="mini-item"><span>Taxonomia</span><span class="badge green">Ativa</span></div><div class="mini-item"><span>Banners</span><strong>${banners}</strong></div><div class="mini-item"><span>Coleções</span><strong>${collections}</strong></div><div class="mini-item"><span>Looks</span><strong>${looks}</strong></div><div class="mini-item"><span>RLS e permissões</span><span class="badge green">Ativas</span></div></div></section>
   <section class="panel"><div class="panel-head"><div><h2>Indicador mais recente</h2><p>Será alimentado pelo Velo.</p></div></div>${latest?`<div class="mini-list"><div class="mini-item"><span>Data</span><strong>${dateBR(latest.sale_date)}</strong></div><div class="mini-item"><span>Venda líquida</span><strong>${money(latest.net_sales)}</strong></div><div class="mini-item"><span>Pedidos</span><strong>${latest.orders_count}</strong></div></div>`:'<div class="empty compact">Sem dados de vendas ainda. A estrutura já está pronta para a sincronização do Velo.</div>'}</section></div>`;
+  if(adminLabIsEnabled('workspace')){
+    try{await renderWorkspace(request);}
+    catch{
+      if(adminScrollCurrent(request))content.insertAdjacentHTML('afterbegin','<p role="status">Central de trabalho indisponível. A visão geral continua disponível.</p>');
+    }
+  }
 }
+
+// LUFF Labs 4.2 · read-only overview. Keep all data scoped to this render.
+async function workspaceRows(table,fields,tenant,filter){
+  try{
+    const {data,error,count}=await filter(supabase.from(table).select(fields,{count:'exact'}).eq('tenant_id',tenant)).order('id');
+    // A capped result cannot establish absence of an attachment.
+    return !error && Array.isArray(data) && data.length===count ? data : null;
+  }catch{return null;}
+}
+
+async function renderWorkspace(request){
+  const tenant=state.tenant.id;
+  const [items,media]=await Promise.all([
+    workspaceRows('marketing_content','id,title,campaign_id,scheduled_at,status,content_type,media_url',tenant,
+      q=>q.in('status',['idea','planned','production','ready','scheduled'])),
+    workspaceRows('marketing_media','content_id,category',tenant,q=>q.eq('category','final'))
+  ]);
+  if(!adminScrollCurrent(request)||!adminLabIsEnabled('workspace'))return;
+  const now=new Date(),today=mkDay(now),end=mkShift(today,7);
+  const date=now.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long',timeZone:'America/Sao_Paulo'});
+  const finals=new Set(media?.map(m=>m.content_id));
+  const rows=(items||[]).map(item=>({item,when:marketingLocal(item.scheduled_at)}))
+    .sort((a,b)=>(a.when||'9999').localeCompare(b.when||'9999','pt-BR',{ignorePunctuation:false}));
+  const groups={today:[],pending:[],review:[],next:[]};
+  const link=(hash,title,detail='')=>`<a href="${esc(hash)}"><strong>${esc(title)}</strong>${detail?'<small>'+esc(detail)+'</small>':''}</a>`;
+  for(const {item:i,when} of rows){
+    const day=when.slice(0,10);
+    const stamp=day?day.slice(8)+'/'+day.slice(5,7)+' · '+when.slice(11):'Sem data';
+    const reasons=[];
+    if(day&&day<today)reasons.push('Data vencida');
+    if(media&&['post','story','reel'].includes(i.content_type)&&['production','ready','scheduled'].includes(i.status)&&!finals.has(i.id)&&!i.media_url?.trim())reasons.push('Sem arte final ou link');
+    const row=link(uxRoute('marketing',{campaign:i.campaign_id,item:i.id}),i.title||'Sem título',stamp+' · '+statusLabels[i.status]);
+    if(day===today)groups.today.push(row);
+    if(day>today&&day<=end)groups.next.push(row);
+    if(reasons.length)groups.pending.push(row.replace('</a>','<small class="work-alert">'+reasons.join(' · ')+'</small></a>'));
+    if(i.status==='ready')groups.review.push(row);
+  }
+  const recent=adminUXRecent.filter(r=>r.hash!=='#dashboard'&&uxRouteAllowed(r.hash)).slice(0,3).map(r=>link(r.hash,r.label));
+  const actions=['marketing','products','collections','site'].filter(uxAllowed).map(v=>link(uxRoute(v),viewMeta[v][1]));
+  function card(title,entries,empty,note='',known=true){
+    return `<section><h3>${title}${known?'<span>'+entries.length+'</span>':''}</h3>
+      ${note?'<p>'+note+'</p>':''}
+      ${!known?'<p>Dados indisponíveis.</p>':entries.length?entries.slice(0,3).join(''):'<p>'+empty+'</p>'}
+      ${known&&entries.length>3?'<details><summary>Ver mais ('+(entries.length-3)+')</summary>'+entries.slice(3).join('')+'</details>':''}</section>`;
+  }
+  const root=document.createElement('section');
+  root.className='work-hub';
+  root.setAttribute('aria-label','Central de trabalho');
+  root.innerHTML=`<header><span>LUFF LABS · ${esc(date)}</span><h2>Central de trabalho</h2><p>Agenda do Marketing · Horário de Brasília</p></header>
+    <nav aria-label="Ações rápidas"><strong>Ações rápidas</strong>${actions.join('')}</nav>
+    ${!items?'<p role="status">Agenda indisponível ou incompleta. Consulte o Marketing.</p>':!media?'<p role="status">Mídias indisponíveis ou incompletas. Apenas atrasos podem ser verificados.</p>':''}
+    <div class="work-grid">
+    ${card('Hoje',groups.today,'Nenhum conteúdo em aberto para hoje.','',!!items)}
+    ${card('Pendências',groups.pending,media?'Nenhuma pendência identificada.':'Nenhum atraso identificado.',media?'Datas vencidas e peças visuais sem arte final ou link, a partir da produção.':'Verificação de mídias indisponível.',!!items)}
+    ${card('Aguardando aprovação',groups.review,'Nenhum conteúdo pronto para revisar.','Sugestões pelo status “Pronto”. O Planner não registra aprovação formal.',!!items)}
+    ${card('Próximos 7 dias',groups.next,'Nenhum conteúdo previsto.','',!!items)}
+    </div>
+    ${card('Continuar de onde parei',recent,adminUXEnabled?'Os últimos acessos desta sessão aparecerão aqui.':'Histórico indisponível no modo clássico.')}
+  `;
+  root.addEventListener('click',e=>{
+    const a=e.target.closest('a');
+    if(!a||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button!==0)return;
+    e.preventDefault();
+    if(adminLabIsEnabled('workspace')&&state.view==='dashboard'&&state.tenant?.id===tenant)uxGo(a.hash);
+  });
+  content.prepend(root);
+}
+
 
 async function loadTaxonomy(request){
   const [{data:f,error:fe},{data:c,error:ce}]=await Promise.all([supabase.from('catalog_families').select('*').eq('tenant_id',state.tenant.id).order('sort_order'),supabase.from('catalog_categories').select('*').eq('tenant_id',state.tenant.id).order('sort_order')]); if(!adminScrollCurrent(request))return;if(fe)throw fe;if(ce)throw ce;state.families=f||[];state.categories=c||[];

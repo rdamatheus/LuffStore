@@ -397,3 +397,22 @@
 .admin-labs-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .admin-labs-actions button{min-height:44px;flex:1 1 150px}
 .admin-labs-foot a{color:var(--gold);text-decoration:underline;overflow-wrap:anywhere}
+
+/* LUFF Labs · Central de trabalho */
+.work-hub{display:grid;gap:12px;margin-bottom:22px;color:var(--ink);min-width:0;overflow-wrap:anywhere}
+.work-hub header{padding:22px;background:#191a1c;color:#fff;border-radius:18px;border-left:4px solid var(--gold)}
+.work-hub header span{color:#e4c78f;font-size:.77rem;letter-spacing:.06em}
+.work-hub h2{font-size:clamp(1.45rem,4vw,2rem);margin:6px 0;color:inherit}
+.work-hub p,.work-hub small{font-size:.84rem;line-height:1.5;margin:4px 0;display:block}
+.work-hub header p{color:#e4e1dc}
+.work-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.work-hub section{padding:17px;border:1px solid var(--line);background:var(--panel);border-radius:16px;min-width:0}
+.work-hub h3{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 9px;font-size:1.03rem}
+.work-hub h3 span{background:var(--bg);border-radius:16px;padding:4px 10px;font-size:.85rem}
+.work-hub a,.work-hub summary{display:block;color:inherit;text-decoration:none;cursor:pointer;font-size:.9rem;min-height:44px;padding:12px 4px;border-top:1px solid var(--line)}
+.work-hub summary{display:list-item;font-weight:700}
+.work-hub nav{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-size:.88rem}
+.work-hub nav a{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.work-hub :is(a,summary):is(:hover,:focus-visible){outline:2px solid var(--gold);outline-offset:1px;text-decoration:underline}
+.work-hub .work-alert,.work-hub [role=status]{color:var(--danger);font-weight:650}
+@media(max-width:760px){.work-grid{grid-template-columns:minmax(0,1fr)}.work-hub nav>strong{flex-basis:100%}.work-hub nav a{flex:1 1 42%;text-align:center}}
