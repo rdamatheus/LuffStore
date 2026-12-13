@@ -1,5 +1,5 @@
 import { supabase, TENANT_SLUG } from './luff-supabase.js';
-import { createMarketingMedia } from './marketing-media.js?v=20261213-12';
+import { createMarketingMedia } from './marketing-media.js?v=20261213-13';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -133,6 +133,7 @@ function flash(msg, kind='success'){
   const el = document.createElement('div');
   el.className = `flash ${kind}`;
   el.textContent = msg;
+  if(state.view==='marketing'){el.classList.add('mk-toast');el.setAttribute('role',kind==='danger'?'alert':'status');}
   content.prepend(el);
   setTimeout(()=>el.remove(), 3500);
 }
@@ -216,16 +217,71 @@ $('#logoutBtn').addEventListener('click', async()=>{ await supabase.auth.signOut
 $$('.nav-item').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.view)));
 window.addEventListener('popstate',()=>state.session&&renderView(routeFromHash()));
 
+const mkScrollPositions=new Map();
+let mkScrollRendered=null,mkScrollPending=null,mkScrollSession='';
+function mkScrollKey(p){return p.get('item')?'item:'+p.get('item'):p.get('campaign')?'campaign:'+p.get('campaign')+':'+(p.get('tab')||'overview'):'home';}
+
+function mkScrollTopbar(){const el=document.querySelector('.topbar');return el&&getComputedStyle(el).position==='sticky'?el.getBoundingClientRect().height:0;}
+
+function mkScrollOffset(){return Math.max(0,mkScrollTopbar()-content.getBoundingClientRect().top);}
+
+function mkScrollRestore(offset){const top=window.scrollY+content.getBoundingClientRect().top-mkScrollTopbar()+Math.max(0,Number(offset)||0);window.scrollTo(window.scrollX,Math.max(0,top));}
+
+function mkScrollRemember(key,snapshot){
+ if(!key)return;
+ mkScrollPositions.delete(key);mkScrollPositions.set(key,snapshot);
+ if(mkScrollPositions.size>50)mkScrollPositions.delete(mkScrollPositions.keys().next().value);
+}
+
+function mkScrollBegin(){
+ const session=String(state.tenant?.id||'')+':'+String(state.session?.user?.id||'');
+ if(session!==mkScrollSession||state.view!=='marketing'){mkScrollPositions.clear();mkScrollRendered=null;mkScrollSession=session;}
+ const key=mkScrollKey(marketingParams());
+ if(state.view==='marketing'&&mkScrollRendered&&!mkScrollPending){
+   mkScrollRemember(mkScrollRendered,{offset:mkScrollOffset(),media:marketingMediaUI.captureView()});
+ }
+ const saved=mkScrollPositions.get(key)||{offset:0,media:null};
+ const request={key,saved,session,hash:location.hash};
+ mkScrollPending=request;
+ content.dataset.mkWorkspace='true';
+ // Keep the document height stable during asynchronous loads, instead of replacing
+ // the entire Marketing screen with a short loading placeholder.
+ content.style.minHeight=Math.max(content.offsetHeight,window.innerHeight)+'px';
+ content.setAttribute('aria-busy','true');content.inert=true;
+ return request;
+}
+
+function mkScrollCurrent(request){return mkScrollPending===request&&state.view==='marketing'&&location.hash===request.hash&&request.session===String(state.tenant?.id||'')+':'+String(state.session?.user?.id||'');}
+
+function mkScrollFinish(request){
+ if(!mkScrollCurrent(request))return;
+ mkScrollRendered=request.key;mkScrollPending=null;
+ content.style.minHeight='';content.inert=false;content.removeAttribute('aria-busy');
+ mkScrollRestore(request.saved.offset);
+}
+
+function mkScrollLeave(){
+ if(content.dataset.mkWorkspace!=='true')return;
+ mkScrollPending=null;mkScrollRendered=null;mkScrollPositions.clear();mkScrollSession='';
+ delete content.dataset.mkWorkspace;content.style.minHeight='';content.inert=false;content.removeAttribute('aria-busy');
+}
+
 async function renderView(view){
+  if(view==='logs'&&!isOwner()) view='dashboard';
+  const marketing=view==='marketing';
+  const request=marketing?mkScrollBegin():null;
+  if(!marketing)mkScrollLeave();
   marketingMediaUI.closeViewer();
-  if(view==='logs'&&!isOwner()) view='dashboard'; state.view=view;
+  const previous=state.view;state.view=view;
   $$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
   const [eyebrow,title]=viewMeta[view]||['LUFF Digital','Painel'];
-  $('#sectionEyebrow').textContent=eyebrow; $('#sectionTitle').textContent=title; loading();
+  $('#sectionEyebrow').textContent=eyebrow; $('#sectionTitle').textContent=title;
+  if(!marketing||previous!=='marketing')loading();
   try{
     const renderers={dashboard:renderDashboard,taxonomy:renderTaxonomy,products:renderProducts,brands:renderBrands,attributes:renderAttributes,collections:renderCollections,looks:renderLooks,site:renderSite,marketing:renderMarketing,clients:renderClients,indicators:renderIndicators,integrations:renderIntegrations,team:renderTeam,logs:renderLogs};
-    await renderers[view]();
-  }catch(error){ content.innerHTML='<div class="empty">Não foi possível carregar esta área.</div>'; showError(error); }
+    if(marketing)await renderMarketing(request);else await renderers[view]();
+  }catch(error){if(!marketing||mkScrollCurrent(request)){content.innerHTML='<div class="empty">Não foi possível carregar esta área.</div>';showError(error);}}
+  finally{if(marketing)mkScrollFinish(request);}
 }
 
 async function refreshIntegrationBadge(){
@@ -428,17 +484,17 @@ function marketingPlanner(c,items,params){
   return `<div class="mk-planner"><div class="mk-breadcrumb">${marketingButton('back-marketing','','← Todas as campanhas')}</div><section class="panel mk-hero"><div class="panel-head"><div><span class="kicker">Planner de campanha</span><h2>${esc(c.name)}</h2><p>${esc(c.channel||'Multicanal')} · ${marketingDate(c.starts_at)} a ${marketingDate(c.ends_at)}</p></div><div class="row-actions">${marketingBadge(c.status)}${canManage()?marketingButton('edit-campaign',c.id,'Editar campanha'):''}</div></div><nav class="mk-tabs" aria-label="Seções do planner">${tabs.map(([id,label])=>`<button type="button" class="mk-tab ${tab===id?'active':''}" aria-current="${tab===id?'page':'false'}" data-action="planner-tab" data-id="${id}">${label}</button>`).join('')}</nav></section>${filterable?mkFilters(params,allItems.length,items.length):''}${body}</div>`;
 }
 
-async function renderMarketing(){
+async function renderMarketing(request){
   const tenant=state.tenant.id,hash=location.hash;
   const [campaignResult,itemResult]=await Promise.all([supabase.from('marketing_campaigns').select('*').eq('tenant_id',tenant).order('updated_at',{ascending:false}),supabase.from('marketing_content').select('*').eq('tenant_id',tenant).order('scheduled_at',{ascending:true,nullsFirst:false})]);
-  if(state.view!=='marketing'||state.tenant?.id!==tenant||location.hash!==hash)return;
+  if(!mkScrollCurrent(request)||state.tenant?.id!==tenant||location.hash!==hash)return;
   if(campaignResult.error)throw campaignResult.error;
   if(itemResult.error)throw itemResult.error;
   const campaigns=campaignResult.data||[],items=itemResult.data||[],params=marketingParams();
   const campaign=campaigns.find(c=>c.id===params.get('campaign'));
   const item=items.find(i=>i.id===params.get('item'));
   if(params.has('item')){
-    if(item){content.innerHTML=marketingDetail(item,campaigns.find(c=>c.id===item.campaign_id));await marketingMediaUI.mount(item);return;}
+    if(item){content.innerHTML=marketingDetail(item,campaigns.find(c=>c.id===item.campaign_id));await marketingMediaUI.mount(item,request.saved.media);return;}
     content.innerHTML=`<section class="panel"><p>Conteúdo não encontrado ou sem acesso.</p>${marketingButton('back-marketing','','Voltar ao Marketing')}</section>`;return;
   }
   if(params.has('campaign')){
