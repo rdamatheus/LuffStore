@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-12-13 — Marketing: primeira evolução de interface
+
+- Escopo autorizado: interface Marketing/Planner. Site público, schema, RLS, autenticação, integração, catálogo e outros módulos preservados.
+- Entrada: agenda de hoje, pendências de datas anteriores, próximos conteúdos. Campanhas, importador, identidade visual e lista mantidos.
+- Busca e filtros por formato, status e marca identificável no título; registros sem marca explícita não são classificados automaticamente. Filtros via hash sem gravação de dados.
+- Planner: mês/semana, Hoje, títulos nos dias, contagem compacta no mobile, seleção de dia e novo conteúdo por data usando formulário existente; cartões de produção, atalhos de legenda/mídias e materiais. Formulários e permissões originais mantidos, sem arraste ou publicação automática.
+- Central de identidade: ativos LUFF preservados; referência cromática Chão de Giz e acesso ao dossiê da campanha de transição; arquivo oficial da logo ainda pendente. Parser de observações reconhece novos adendos e prompts mestre. Galeria, visualizador, download e importador homologados inalterados.
+- Versão 20261213-11. Validação estática e simulação de funções; homologação Safari/iPhone pendente. Reversão por commits, sem excluir dados.
+
+### Backlog para avaliação técnica do Matheus — não executar nesta entrega
+
+- Marketing: checklists persistentes, ficha estruturada, prompts por conteúdo, marca editorial explícita distinta de fabricante, vínculo com produtos, histórico de aprovação, banco de ideias, galeria transversal, miniaturas privadas, prévia de carrossel, pacote de publicação, resultados por conteúdo, arrastar datas e ações rápidas de status. Dependências: desenho de dados/regras, RLS, privacidade e testes de regressão.
+- Sincronização automática 2.3: manter protocolo e lembrete 21/12; sem transferência pública ou bypass Storage. Capa 11/12 e mídias 01/12/08/12 pendentes.
+- Site público: endereço e mapa 543→545, links WhatsApp configuráveis, texto/banner sazonal, URLs, uso de site_settings/site_sections, erros parciais e limite 100 produtos. Ativar catálogo com fotos/dados confirmados; Home configurável, busca/filtros, favoritos, sacola de interesse sem checkout, looks, coleções, guia de presentes/tamanhos, horários especiais, SEO/desempenho. Dependências: Velo/fonte operacional de preços/estoque, decisão de exposição e segurança.
+- Outros módulos: dashboard operacional, edição em lote, filtros e prévias, coleções/looks, CRM com consentimento, indicadores distinguindo ausência de dados, diagnóstico de integração, logs e permissões. Testes, acessibilidade, desempenho, responsividade. Não alterar sem aprovação técnica específica.
+- Prioridade: conteúdo e vendas de Natal. Linktree/site Chão de Giz/Facebook/diretórios/reputação adiados. Sem upgrade Metricool ou publicação externa automatizada.
+
+
 ## 2026-12-12 — Marketing: protocolo de sincronização conversacional (etapa 2.3, parcial)
 
 - Homologação 2.2: responsável confirmou no iPhone imagens em resolução original, zoom, download, reprodução ampliada de vídeo com áudio e interrupção ao fechar pelo X.
