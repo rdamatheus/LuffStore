@@ -253,7 +253,7 @@
  .admin-menu-compact .sidebar-brand{align-items:center;gap:6px;padding:4px 0 12px;flex-shrink:0}
  .admin-menu-compact .sidebar-brand small{margin-left:auto;font-size:.6rem}
  .admin-menu-compact .sidebar-brand .brand-name{font-size:1.45rem}
- .admin-menu-compact .nav{display:grid;grid-template-columns:1fr;flex:1 1 auto;min-height:0;overflow:visible}
+ .admin-menu-compact .nav{display:grid;grid-template-columns:1fr;flex:0 0 auto;min-height:0;overflow:visible}
  .admin-menu-compact .nav-label{padding:10px 10px 4px}
  .admin-menu-compact .nav-item{min-height:44px;padding:10px}
  .admin-menu-compact .sidebar-foot{margin-top:10px;flex-shrink:0}
