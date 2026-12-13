@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-13 — Admin: continuidade de rolagem em todos os módulos
+
+- Autorização específica do responsável: estender a correção de navegação do Marketing a todo o painel administrativo. Não autoriza outras mudanças nos módulos ou no site público.
+- Reutiliza a mesma rotina de posição por tela, mantendo a altura durante consultas e restaurando a rolagem após atualização, edição e retorno a módulos visitados; módulos novos abrem diretamente no conteúdo. Marketing mantém posição por ficha/aba, arte selecionada e seções de mídia abertas.
+- Mantém buscas locais e posição horizontal das tabelas durante a sessão, quando a tela é reconstruída. Notificações de salvamento flutuantes em todos os módulos. Estado transitório em memória, limpo na troca de sessão.
+- Consultas antigas não renderizam sobre o módulo atual após uma navegação concorrente. Consultas, formulários, dados, permissões, integrações, autenticação e regras de negócio não foram modificados.
+- Versão 20261213-14. Validação simulada e comparação de escopo; homologação real no iPhone pendente. Reversão por commits, sem alteração de dados.
+
+
 ## 2026-12-13 — Marketing: continuidade de navegação e rolagem
 
 - Homologação da galeria 20261213-12: responsável confirmou funcionamento correto no iPhone.
