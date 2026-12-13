@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-13 — Admin UX: etapa 2, experiência do Marketing
+
+- Etapa 1 (20261213-16) homologada pelo responsável no iPhone; Validate LUFF concluído com sucesso.
+- Artes finais: gestos horizontais nas imagens, preservando rolagem vertical e pinça; setas continuam disponíveis. Vídeos conservam controles nativos, sem gesto sobre vídeo. Modo apresentação nativo com arte ativa, navegação e legenda, sem controles de edição; saída pelo X ou Escape, restaurando posição e interrompendo vídeo.
+- Referências: visão compacta ao expandir, três colunas no celular, alternância para detalhes (classificação e ordem preservadas), abrir e baixar originais. Preferência de visualização permanece durante a sessão de navegação.
+- Ficha: anterior/próxima da mesma campanha (ou conteúdos sem campanha), ordenação por data, título e ID, sem filtros; arquivados excluídos salvo quando a ficha atual é arquivada. Atalho para os controles. Nenhuma alteração de calendário.
+- Fallback desta etapa: /admin/?media=classic#marketing; preserva etapa 1. Base de reversão 31ae9fbe2d09b045225676b5b49aff24650b7d42; reverter somente commits da etapa. Versão 20261213-17.
+- Etapa 3 permanece autorizada e pendente (tema e proteção de edições). Sem alterações de banco, site público, permissões, mídia original ou regras de negócio. Homologação visual no iPhone pendente.
+
+
 ## 2026-12-13 — Admin UX: etapa 1, atalhos e navegação
 
 - Autorização expressa: 12 melhorias em etapas, mantendo arquitetura, permissões e regras de negócio, com reversão.
