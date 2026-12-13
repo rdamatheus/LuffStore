@@ -51,3 +51,7 @@ Enquanto não houver produtos publicados pelo ERP/painel, a Home utiliza fotogra
 - Fotos de produto precisam representar a categoria indicada e ter enquadramento legível.
 - Montagens com múltiplos recortes, textos de arte ou produtos incompatíveis não são usadas como foto de categoria.
 - Não há fotos reais adequadas atualmente para chinelos/sandálias, cuecas e meias; essas categorias aparecem sem fotografia até receberem material aprovado.
+
+## Central de identidade visual e marketing
+
+Antes de criar qualquer peça, agentes e operadores devem consultar Marketing → Identidade Visual no painel interno e usar os logotipos oficiais disponíveis. Preservar proporções, cores e legibilidade. Não inventar logotipos, preços ou disponibilidade. A documentação e os ativos existentes em `assets/brand/` são a referência atual. A importação privada dos dez arquivos PNG/JPG/PDF do Drive permanece pendente; CorelDRAW está fora do escopo. Não considerar a central completa até validar a importação e o acesso autenticado.
