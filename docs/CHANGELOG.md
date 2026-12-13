@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-13 — Admin UX: etapa 1, atalhos e navegação
+
+- Autorização expressa: 12 melhorias em etapas, mantendo arquitetura, permissões e regras de negócio, com reversão.
+- Primeira entrega: barra inferior mobile (Início, Planner, Marketing, Produtos), favoritos de módulos (até cinco, preferência local), retomada e acessos recentes em memória de sessão, busca rápida por módulos e campanhas/conteúdos autorizados, ações rápidas (formulários e importador existentes) e retorno ao início do conteúdo.
+- Busca consulta apenas IDs/títulos e metadados editoriais dentro do tenant atual via acesso existente; sem gravações. Logs continua exclusivo do owner. Criação/importação depende das permissões existentes. Não publica nem importa automaticamente. Dados privados não ficam em armazenamento local.
+- Menu sanduíche homologado e rolagem preservados. Barra inferior apenas no modo compacto móvel. Fallback imediato /admin/?ux=classic#marketing desabilita esta etapa mantendo versão anterior de navegação. Rollback de código: base 5dbfb20874434359315e77284ecf2fc7270f670e; reverter somente commits desta entrega. Versão 20261213-16.
+- Etapas autorizadas ainda pendentes: 2) swipe nas artes, referências compactas, anterior/próxima publicação, modo apresentação; 3) tema claro/escuro/automático e proteção contra perda de alterações. Não antecipar mudanças de banco, site público ou outras propostas reservadas a Matheus.
+- Testes simulados de lógica e sintaxe; homologação visual iPhone pendente.
+
+
 ## 2026-12-13 — Admin: menu sanduíche reversível no celular
 
 - Homologação 20261213-14: responsável confirmou que a navegação/rolagem funciona normalmente.
