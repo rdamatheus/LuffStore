@@ -376,3 +376,24 @@
 [data-admin-theme="dark"] .admin-bottom button:not([aria-current="page"]){color:#bdb7ac}
 [data-admin-theme="dark"] .admin-theme-control select{color:#eee4cf;background:#201e1b}
 [data-admin-theme="dark"] .mk-presentation .mk-final-post,[data-admin-theme="dark"] .mk-presentation .mk-final-header,[data-admin-theme="dark"] .mk-presentation .mk-final-nav,[data-admin-theme="dark"] .mk-presentation .mk-final-slide{background:#171718;color:#fff}
+
+/* LUFF Labs — independent, local-only experimental controls. */
+.admin-labs-entry{display:grid;gap:5px;padding:8px 0;flex-shrink:0}
+.admin-labs-open{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:7px;width:100%;min-height:44px;padding:10px;border:1px solid #494239;border-radius:10px;background:#201e1b;color:var(--gold-2);font:inherit;font-weight:750;font-size:.83rem;text-align:left}
+.admin-labs-open small,.admin-release-label{font-size:.7rem;color:#c9c5be;font-weight:500}
+.admin-release-label{padding:0 8px;font-variant-numeric:tabular-nums}
+.admin-labs-dialog .dialog-head .eyebrow{margin-top:0}
+.admin-labs-version{padding:10px 12px;border:1px solid var(--line);border-radius:10px;color:var(--muted);font-size:.8rem;font-variant-numeric:tabular-nums}
+.admin-labs-safe{padding:10px 12px;border:1px solid #b89553;border-radius:10px;background:var(--panel);color:var(--ink);font-size:.85rem}
+.admin-labs-master{display:flex;align-items:flex-start;gap:11px;padding:14px 0;cursor:pointer}
+.admin-labs-master input,.admin-labs-feature input{width:21px;height:21px;flex-shrink:0;accent-color:#9e7b36;margin:2px 0}
+.admin-labs-master span{display:grid;gap:4px}
+.admin-labs-master small,.admin-labs-feature p,.admin-labs-feature-head small{color:var(--muted);font-size:.79rem;line-height:1.4}
+.admin-labs-features{display:grid;gap:8px}
+.admin-labs-feature{padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink)}
+.admin-labs-feature-head,.admin-labs-feature label{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap;font-size:.85rem}
+.admin-labs-feature label{justify-content:flex-start;min-height:44px}
+.admin-labs-feature p{margin:6px 0 0}
+.admin-labs-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.admin-labs-actions button{min-height:44px;flex:1 1 150px}
+.admin-labs-foot a{color:var(--gold);text-decoration:underline;overflow-wrap:anywhere}
