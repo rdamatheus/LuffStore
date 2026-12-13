@@ -6,7 +6,7 @@
 - Menu compacto em telas até 760px, padrão no celular. Usa os botões, rótulos, grupos e permissões originais; abre em painel lateral com fundo escurecido, fecha pelo X, toque fora, Escape ou seleção de módulo. Cabeçalho compacto fixo ao rolar. Desktop preserva sidebar clássica.
 - Reversão imediata: botão Usar menu clássico dentro do menu; no modo clássico, botão Usar menu sanduíche. Preferência local no navegador, sem gravação no banco. URL /admin/?menu=classic#marketing força modo clássico mesmo se a preferência salva for compacta. Sem JavaScript de melhoria, layout clássico permanece.
 - Base de rollback integral: commit 24af28aa8776376c002e65ad16e7299034273b72 (versão 20261213-14, homologada); reverter somente commits desta entrega, preservando alterações posteriores. Não alterar dados.
-- Versão 20261213-15. Testes simulados de interação, sintaxe e comparação de escopo; homologação visual iPhone pendente. Site público, formulários, consultas, permissões, integração e mídia preservados.
+- Versão 20261213-15. Testes simulados de interação, sintaxe e comparação de escopo aprovados. Homologação visual: responsável confirmou funcionamento no iPhone e aprovou manter o menu sanduíche como padrão definitivo no celular em 13/12/2026. Manter opção de menu clássico e rollback técnico por segurança. Site público, formulários, consultas, permissões, integração e mídia preservados.
 
 
 ## 2026-12-13 — Admin: continuidade de rolagem em todos os módulos
