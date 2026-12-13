@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-13 — LUFF Labs 4.3 · Planner avançado (20261213-22)
+
+- Etapa 4.2 homologada no iPhone pelo responsável, 20/20. Referência stable-20261213-21 preservada.
+- 4.3.1 e 4.3.2 integraram a Central opcional com Agenda, Dia, Semana, Mês e Produção entre campanhas.
+- 4.3.3 e 4.3.4 acrescentaram filtros combináveis, favoritos locais por usuário e loja, cartões, prévias privadas, indicadores editoriais e alertas.
+- 4.3.5 ajustou cabeçalho, ações, navegação, retorno à seleção e reversão. Testes locais em Chromium com dados simulados passaram. Homologação do iPhone pendente.
+- [Manual, limites e 30 testes](PLANNER-4.3.md). Ativação independente pelo LUFF Labs, desligada por padrão. Sem alteração de banco, permissões ou automações.
+
 ## 2026-12-13 — LUFF Labs 4.2 · Central de trabalho (20261213-21)
 
 - Ativação local em LUFF Labs → Permitir experimentos → Central de trabalho → Salvar e aplicar. Abra Visão geral. Para voltar, desmarque o recurso ou restaure o modo estável. Emergência em /admin/?labs=off#dashboard. Demais experimentos indisponíveis.

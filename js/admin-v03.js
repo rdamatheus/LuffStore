@@ -174,6 +174,7 @@ async function authorize(session){
 }
 
 function showLogin(message=''){
+  plannerCleanup?.();plannerCleanup=null;app.classList.remove('pa-active');
   closeAdminLabs();
   forceCloseDialog();
   closeAdminMenu(false);
@@ -340,7 +341,7 @@ function uxRender(){
  $('#adminResume').textContent=resume?'Continuar: '+resume.label:'Continuar de onde parei';
  $('#adminSearch').hidden=false;$('#adminFloating').hidden=false;$('#adminBottom').hidden=false;
  $('#adminBottom').innerHTML=[['dashboard','Início'],['planner','Planner'],['marketing','Marketing'],['products','Produtos']].map(([v,label])=>{
-   const selected=v==='planner'?active==='marketing'&&!!p.get('campaign')&&!p.get('item'):v==='marketing'?active==='marketing'&&(!p.get('campaign')||!!p.get('item')):active===v;
+   const selected=p?.has('plan')&&adminLabIsEnabled('planner')?v==='planner':v==='planner'?active==='marketing'&&!!p.get('campaign')&&!p.get('item'):v==='marketing'?active==='marketing'&&(!p.get('campaign')||!!p.get('item')):active===v;
    return '<button type="button" data-ux-action="'+(v==='planner'?'planner':'route')+'" data-ux-value="'+esc(v==='planner'?'':uxRoute(v))+'" '+(selected?'aria-current="page"':'')+'><span aria-hidden="true">'+adminUXIcons[v]+'</span><small>'+label+'</small></button>';
  }).join('');
 }
@@ -417,6 +418,7 @@ async function uxAction(action,value){
  if(action==='resume'){const entry=uxResumeEntry();if(entry)await uxGo(entry.hash);return;}
  if(action==='top'){if(adminUXDialog.open)adminUXDialog.close();adminScrollRestore(0);return;}
  if(action==='planner'){
+  if(adminLabIsEnabled('planner'))return uxGo('#marketing?plan=agenda');
   const session=adminScrollSessionKey(),hash=location.hash;
   if(adminUXDialog.open)adminUXDialog.close();
   const index=await uxLoadIndex();if(session!==adminScrollSessionKey()||hash!==location.hash)return;
@@ -488,7 +490,7 @@ const adminLabsKey='luff-admin-labs-v1';
 const adminLabsSafeMode=new URLSearchParams(location.search).get('labs')==='off';
 const adminLabsRegistry=Object.freeze([
  Object.freeze({id:'workspace',title:'Central de trabalho',description:'Agenda, pendências e acessos recentes na Visão geral.',available:true}),
- Object.freeze({id:'planner',title:'Planner avançado',description:'Agenda unificada, filtros salvos e novas visualizações.',available:false}),
+ Object.freeze({id:'planner',title:'Planner avançado',description:'Agenda unificada, filtros salvos e novas visualizações.',available:true}),
  Object.freeze({id:'studio',title:'Estúdio de conteúdo',description:'Conferência, prévias e biblioteca de mídias.',available:false}),
  Object.freeze({id:'appExperience',title:'Experiência de aplicativo',description:'Preferências, conexão e ajustes de interface.',available:false})
 ]);
@@ -557,6 +559,7 @@ const adminScrollPositions=new Map();
 let adminScrollRendered=null,adminScrollPending=null,adminScrollSession='';
 function adminScrollKey(view,p){
  if(view!=='marketing')return 'module:'+view;
+ if(p.has('plan')&&adminLabIsEnabled('planner'))return 'marketing:plan:'+p.toString();
  return p.get('item')?'marketing:item:'+p.get('item'):p.get('campaign')?'marketing:campaign:'+p.get('campaign')+':'+(p.get('tab')||'overview'):'marketing:home';
 }
 function adminScrollTopbar(){const el=document.querySelector('.topbar');return el&&getComputedStyle(el).position==='sticky'?el.getBoundingClientRect().height:0;}
@@ -571,11 +574,12 @@ function adminScrollRemember(key,snapshot){
  if(adminScrollPositions.size>80)adminScrollPositions.delete(adminScrollPositions.keys().next().value);
 }
 function adminScrollCapture(){
- return {offset:adminScrollOffset(),media:adminScrollRendered?.startsWith('marketing:')?marketingMediaUI.captureView():null,
+ return {folds:Array.from(content.querySelectorAll('.pa details[data-fold]:not([open])'),d=>d.dataset.fold),offset:adminScrollOffset(),media:adminScrollRendered?.startsWith('marketing:')?marketingMediaUI.captureView():null,
    filters:Array.from(content.querySelectorAll('[data-filter-input]'),el=>el.value),
    tables:Array.from(content.querySelectorAll('.table-wrap'),el=>el.scrollLeft)};
 }
 function adminScrollRestoreControls(saved){
+ content.querySelectorAll('.pa details[data-fold]').forEach(d=>{if(saved.folds?.includes(d.dataset.fold))d.open=false;});
  content.querySelectorAll('[data-filter-input]').forEach((input,i)=>{
    if(typeof saved.filters?.[i]==='string'){input.value=saved.filters[i];input.dispatchEvent(new Event('input',{bubbles:true}));}
  });
@@ -609,21 +613,26 @@ function adminScrollFinish(request){
  adminScrollRestoreControls(request.saved);
  content.style.minHeight='';content.inert=false;content.removeAttribute('aria-busy');
  adminScrollRestore(request.saved.offset);
+ if(request.jump)document.getElementById(request.jump)?.scrollIntoView({block:'start'});
  if(adminUXEnabled){
   const heading=content.querySelector('.mk-section .panel-head h2,.mk-hero h2');
-  const label=request.view==='marketing'&&marketingParams().get('item')&&heading?heading.textContent:request.view==='marketing'&&marketingParams().get('campaign')&&heading?heading.textContent+' · '+(marketingParams().get('tab')||'Visão geral'):viewMeta[request.view][1];
+  const label=request.view==='marketing'&&adminLabIsEnabled('planner')&&marketingParams().has('plan')&&!marketingParams().has('item')?'Planner avançado':request.view==='marketing'&&marketingParams().get('item')&&heading?heading.textContent:request.view==='marketing'&&marketingParams().get('campaign')&&heading?heading.textContent+' · '+(marketingParams().get('tab')||'Visão geral'):viewMeta[request.view][1];
   uxRemember(request.hash||uxRoute(request.view),label);
  }
 }
 
+let plannerCleanup=null;
 async function renderView(view){
  if(view==='logs'&&!isOwner())view='dashboard';
+ const advanced=view==='marketing'&&adminLabIsEnabled('planner')&&marketingParams().has('plan');
  const request=adminScrollBegin(view);
+ app.classList.toggle('pa-active',advanced);
+ plannerCleanup?.();plannerCleanup=null;
  marketingMediaUI.closeViewer();
  state.view=view;
  $$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
  const [eyebrow,title]=viewMeta[view]||['LUFF Digital','Painel'];
- $('#sectionEyebrow').textContent=eyebrow;$('#sectionTitle').textContent=title;
+ $('#sectionEyebrow').textContent=eyebrow;$('#sectionTitle').textContent=advanced?'Planner':title;
  if(!request.hadRendered)loading();
  try{
   const renderers={dashboard:renderDashboard,taxonomy:renderTaxonomy,products:renderProducts,brands:renderBrands,attributes:renderAttributes,collections:renderCollections,looks:renderLooks,site:renderSite,marketing:renderMarketing,clients:renderClients,indicators:renderIndicators,integrations:renderIntegrations,team:renderTeam,logs:renderLogs};
@@ -699,6 +708,8 @@ async function renderWorkspace(request){
   const recent=adminUXRecent.filter(r=>r.hash!=='#dashboard'&&uxRouteAllowed(r.hash)).slice(0,3).map(r=>link(r.hash,r.label));
   const actions=['marketing','products','collections','site'].filter(uxAllowed).map(v=>link(uxRoute(v),viewMeta[v][1]));
   function card(title,entries,empty,note='',known=true){
+    const destinations={'Hoje':{plan:'day',only:'active'},'Pendências':{plan:'agenda',issue:'pending'},'Aguardando aprovação':{plan:'agenda',status:'ready'},'Próximos 7 dias':{plan:'agenda',period:'next',only:'active'}};
+    if(adminLabIsEnabled('planner')&&destinations[title])title=link(uxRoute('marketing',destinations[title]),title+' ›');
     return `<section><h3>${title}${known?'<span>'+entries.length+'</span>':''}</h3>
       ${note?'<p>'+note+'</p>':''}
       ${!known?'<p>Dados indisponíveis.</p>':entries.length?entries.slice(0,3).join(''):'<p>'+empty+'</p>'}
@@ -924,6 +935,20 @@ function marketingPlanner(c,items,params){
 }
 
 async function renderMarketing(request){
+  if(adminLabIsEnabled('planner')&&marketingParams().has('plan')){
+    try{
+      const {showPlanner}=await import('./planner.js?v=20261213-22');
+      if(!adminScrollCurrent(request))return;
+      const cleanup=await showPlanner({supabase,tenant:state.tenant.id,key:adminScrollSessionKey(),
+        current:()=>adminScrollCurrent(request),request,content,params:marketingParams(),esc,marketingLocal,
+        mkShift,mkValidDay,mkNormalize,mkBrand,mkBrandLabel,statusLabels,marketingBadge,
+        marketingDetail,marketingMediaUI,canManage,go:marketingNavigate,openContent,marketingTimestamp});
+      if(adminScrollCurrent(request))plannerCleanup=cleanup;else cleanup?.();
+    }catch(error){
+      if(adminScrollCurrent(request))content.innerHTML='<section class="panel"><p role="alert">Não foi possível carregar a agenda completa. Tente novamente ou abra o Marketing.</p>'+marketingButton('back-marketing','','Abrir Marketing')+'</section>';
+    }
+    return;
+  }
   const tenant=state.tenant.id,hash=location.hash;
   const [campaignResult,itemResult]=await Promise.all([supabase.from('marketing_campaigns').select('*').eq('tenant_id',tenant).order('updated_at',{ascending:false}),supabase.from('marketing_content').select('*').eq('tenant_id',tenant).order('scheduled_at',{ascending:true,nullsFirst:false})]);
   if(!adminScrollCurrent(request)||state.tenant?.id!==tenant||location.hash!==hash)return;
@@ -944,6 +969,7 @@ async function renderMarketing(request){
   const filtered=mkFiltered(items,params,names);
   content.innerHTML=`<section class="panel mk-section"><div class="panel-head"><div><h2>Campanhas</h2><p>Planejamento e acompanhamento de ações comerciais.</p></div>${canManage()?marketingButton('new-campaign','','Nova campanha','primary'):''}</div><div class="mk-campaign-grid">${campaigns.length?campaigns.map(c=>`<article class="mk-campaign-card"><div class="mk-calendar-head"><span class="kicker">Campanha</span>${marketingBadge(c.status)}</div><h3>${esc(c.name)}</h3><p class="subtle">${esc(c.channel||'Multicanal')} · ${marketingDate(c.starts_at)} a ${marketingDate(c.ends_at)}</p>${marketingSummary(items.filter(i=>i.campaign_id===c.id))}<div class="row-actions">${marketingButton('open-planner',c.id,'Abrir planner','primary')}${canManage()?marketingButton('edit-campaign',c.id,'Editar'):''}</div></article>`).join(''):'<div class="empty compact">Nenhuma campanha.</div>'}</div></section><section class="panel mk-section"><div class="panel-head"><div><h2>Todos os conteúdos</h2><p>Visão transversal, incluindo conteúdos sem campanha.</p></div>${canManage()?marketingButton('new-content','','Novo conteúdo','primary'):''}</div>${mkFilters(params,items.length,filtered.length)}${filtered.length?filtered.map(i=>marketingItem(i,names.get(i.campaign_id)||'Sem campanha')).join(''):'<div class="empty compact">Nenhum conteúdo com os filtros atuais.</div>'}</section>`;
   content.querySelector('.mk-section')?.insertAdjacentHTML('afterend',marketingMediaUI.importHTML());
+  if(adminLabIsEnabled('planner'))content.insertAdjacentHTML('afterbegin','<button type="button" class="btn primary" data-action="advanced-plan">Abrir Planner avançado</button>');
   content.insertAdjacentHTML('beforeend',`<section class="panel mk-section"><div class="panel-head"><div><h2>Identidade Visual</h2><p>Fonte oficial para criação de marketing LUFF.</p></div></div><div class="mk-media-grid"><article class="mk-media-card"><img src="../assets/brand/luff-logo.webp" alt="Logotipo LUFF" style="max-width:220px;background:#fff"><a href="../assets/brand/luff-original.png" download>Baixar logo original PNG</a><a href="../assets/brand/luff-horizontal.svg" download>Baixar versão horizontal SVG</a></article></div><p><strong>Direção visual:</strong> preto, dourado, branco e grafite; títulos editoriais, tipografia de apoio limpa e fotografia real.</p><p>Antes de criar qualquer peça, consulte esta central. Preserve proporções e cores da marca. Não invente logotipos, preços ou disponibilidade.</p><p class="subtle">Acervo complementar do Drive: importação privada ainda pendente. Arquivos CorelDRAW fora do escopo.</p><div class="mk-brand-guide"><h3>Chão de Giz</h3><div class="mk-swatches" aria-label="Paleta aproximada de referência">${['#FBF8F4','#F0E5DA','#D9C5B2','#6B5042','#392A24'].map(c=>`<span style="background:${c}" title="${c}"></span>`).join('')}</div><p>Moda feminina · luz natural · marfim e café · traços finos. Paleta estimada da auditoria; não substitui manual oficial.</p><p class="subtle">Arquivo oficial da logo ainda não disponível nesta central. Consultar dossiê na campanha de transição.</p>${campaigns.filter(c=>/transi[cç][aã]o/i.test(c.name)).map(c=>marketingButton('open-planner',c.id,'Consultar campanha de transição')).join('')}</div></section>`);
   content.insertAdjacentHTML('afterbegin',mkAgenda(items,names));
 }
@@ -1068,7 +1094,7 @@ async function openLookItems(item){const [{data:p},{data:links}]=await Promise.a
 async function openSiteSettings(){const {data:item}=await supabase.from('site_settings').select('*').eq('tenant_id',state.tenant.id).single();openDialog({title:'Configurações do site',fields:[{name:'brand_name',label:'Marca',required:true},{name:'slogan',label:'Slogan',wide:true},{name:'whatsapp',label:'WhatsApp'},{name:'instagram',label:'Instagram'},{name:'address',label:'Endereço',wide:true},{name:'map_url',label:'Mapa URL',type:'url',wide:true},{name:'seo_title',label:'SEO title',wide:true},{name:'seo_description',label:'SEO description',type:'textarea',wide:true},{name:'is_published',label:'Publicar configurações',type:'checkbox'}],values:item||{},onSubmit:async fd=>{const {error}=await supabase.from('site_settings').update({brand_name:val(fd,'brand_name'),slogan:val(fd,'slogan')||null,whatsapp:val(fd,'whatsapp')||null,instagram:val(fd,'instagram')||null,address:val(fd,'address')||null,map_url:val(fd,'map_url')||null,seo_title:val(fd,'seo_title')||null,seo_description:val(fd,'seo_description')||null,is_published:bool(fd,'is_published')}).eq('tenant_id',state.tenant.id);if(error)throw error;await audit('update','site_settings',null);}});}
 async function openBanner(item={}){openDialog({title:item.id?'Editar banner':'Novo banner',fields:[{name:'title',label:'Título',required:true},{name:'subtitle',label:'Subtítulo',wide:true},{name:'image_url',label:'Imagem URL',type:'url',wide:true},{name:'cta_label',label:'Texto do botão'},{name:'cta_url',label:'URL do botão',type:'url'},{name:'sort_order',label:'Ordem',type:'number'},{name:'starts_at',label:'Início',type:'datetime-local'},{name:'ends_at',label:'Fim',type:'datetime-local'},{name:'is_active',label:'Ativo',type:'checkbox'}],values:{sort_order:0,is_active:true,...item,starts_at:item.starts_at?.slice?.(0,16)||'',ends_at:item.ends_at?.slice?.(0,16)||''},onSubmit:fd=>save('site_banners',{title:val(fd,'title'),subtitle:val(fd,'subtitle')||null,image_url:val(fd,'image_url')||null,cta_label:val(fd,'cta_label')||null,cta_url:val(fd,'cta_url')||null,sort_order:num(fd,'sort_order')||0,starts_at:val(fd,'starts_at')||null,ends_at:val(fd,'ends_at')||null,is_active:bool(fd,'is_active')},item.id)});}
 async function openCampaign(item={}){openDialog({title:item.id?'Editar campanha':'Nova campanha',fields:[{name:'name',label:'Nome',required:true},{name:'objective',label:'Objetivo',wide:true},{name:'channel',label:'Canal'},{name:'status',label:'Status',type:'select',required:true,options:['draft','planned','active','paused','completed','archived'].map(x=>({value:x,label:statusLabels[x]}))},{name:'starts_at',label:'Início (Brasília)',type:'datetime-local'},{name:'ends_at',label:'Fim (Brasília)',type:'datetime-local'},{name:'budget',label:'Orçamento',type:'number',step:'0.01'},{name:'notes',label:'Observações',type:'textarea',wide:true,rows:8}],values:{status:'draft',...item,starts_at:marketingLocal(item.starts_at),ends_at:marketingLocal(item.ends_at)},onSubmit:fd=>save('marketing_campaigns',{name:val(fd,'name'),objective:val(fd,'objective')||null,channel:val(fd,'channel')||null,status:val(fd,'status'),starts_at:marketingTimestamp(val(fd,'starts_at'),item.starts_at),ends_at:marketingTimestamp(val(fd,'ends_at'),item.ends_at),budget:num(fd,'budget'),notes:val(fd,'notes')||null},item.id)});}
-async function openContent(item={}){const {data:campaigns,error}=await supabase.from('marketing_campaigns').select('id,name').eq('tenant_id',state.tenant.id).order('name');if(error)throw error;openDialog({title:item.id?'Editar conteúdo':'Novo conteúdo',fields:[{name:'title',label:'Título interno',required:true},{name:'campaign_id',label:'Campanha',type:'select',options:(campaigns||[]).map(x=>({value:x.id,label:x.name}))},{name:'channel',label:'Canal',required:true},{name:'content_type',label:'Tipo',type:'select',required:true,options:['post','reel','story','email','whatsapp','other'].map(x=>({value:x,label:x}))},{name:'status',label:'Status',type:'select',required:true,options:['idea','planned','production','ready','scheduled','published','archived'].map(x=>({value:x,label:statusLabels[x]}))},{name:'scheduled_at',label:'Data editorial (Brasília)',type:'datetime-local'},{name:'media_url',label:'Mídia URL',type:'url',wide:true},{name:'caption',label:'Legenda / texto',type:'textarea',wide:true,rows:6}],values:{channel:'instagram',content_type:'post',status:'idea',...item,scheduled_at:marketingLocal(item.scheduled_at)},onSubmit:fd=>save('marketing_content',{title:val(fd,'title'),campaign_id:val(fd,'campaign_id')||null,channel:val(fd,'channel'),content_type:val(fd,'content_type'),status:val(fd,'status'),scheduled_at:marketingTimestamp(val(fd,'scheduled_at'),item.scheduled_at),media_url:val(fd,'media_url')||null,caption:val(fd,'caption')||null,published_at:val(fd,'status')==='published'?(item.status==='published'?(item.published_at||null):(item.published_at||new Date().toISOString())):item.published_at||null},item.id)});}
+async function openContent(item={},stillHere=null){const {data:campaigns,error}=await supabase.from('marketing_campaigns').select('id,name').eq('tenant_id',state.tenant.id).order('name');if(stillHere&&!stillHere())return;if(error)throw error;openDialog({title:item.id?'Editar conteúdo':'Novo conteúdo',fields:[{name:'title',label:'Título interno',required:true},{name:'campaign_id',label:'Campanha',type:'select',options:(campaigns||[]).map(x=>({value:x.id,label:x.name}))},{name:'channel',label:'Canal',required:true},{name:'content_type',label:'Tipo',type:'select',required:true,options:['post','reel','story','email','whatsapp','other'].map(x=>({value:x,label:x}))},{name:'status',label:'Status',type:'select',required:true,options:['idea','planned','production','ready','scheduled','published','archived'].map(x=>({value:x,label:statusLabels[x]}))},{name:'scheduled_at',label:'Data editorial (Brasília)',type:'datetime-local'},{name:'media_url',label:'Mídia URL',type:'url',wide:true},{name:'caption',label:'Legenda / texto',type:'textarea',wide:true,rows:6}],values:{channel:'instagram',content_type:'post',status:'idea',...item,scheduled_at:marketingLocal(item.scheduled_at)},onSubmit:fd=>save('marketing_content',{title:val(fd,'title'),campaign_id:val(fd,'campaign_id')||null,channel:val(fd,'channel'),content_type:val(fd,'content_type'),status:val(fd,'status'),scheduled_at:marketingTimestamp(val(fd,'scheduled_at'),item.scheduled_at),media_url:val(fd,'media_url')||null,caption:val(fd,'caption')||null,published_at:val(fd,'status')==='published'?(item.status==='published'?(item.published_at||null):(item.published_at||new Date().toISOString())):item.published_at||null},item.id)});}
 async function openClient(item={}){openDialog({title:item.id?'Editar cliente':'Novo cliente',fields:[{name:'name',label:'Nome',required:true},{name:'phone',label:'Telefone'},{name:'email',label:'E-mail',type:'email'},{name:'birthday',label:'Aniversário',type:'date'},{name:'clothing_size',label:'Tamanho roupa'},{name:'pants_size',label:'Tamanho calça'},{name:'shoe_size',label:'Tamanho calçado'},{name:'preferred_colors',label:'Cores preferidas (separadas por vírgula)',wide:true},{name:'preferred_styles',label:'Estilos preferidos (separados por vírgula)',wide:true},{name:'notes',label:'Observações',type:'textarea',wide:true},{name:'marketing_consent',label:'Consentiu receber comunicações',type:'checkbox'}],values:{...item,preferred_colors:(item.preferred_colors||[]).join(', '),preferred_styles:(item.preferred_styles||[]).join(', ')},onSubmit:fd=>save('customers',{name:val(fd,'name'),phone:val(fd,'phone')||null,email:val(fd,'email')||null,birthday:val(fd,'birthday')||null,clothing_size:val(fd,'clothing_size')||null,pants_size:val(fd,'pants_size')||null,shoe_size:val(fd,'shoe_size')||null,preferred_colors:val(fd,'preferred_colors')?val(fd,'preferred_colors').split(',').map(x=>x.trim()).filter(Boolean):null,preferred_styles:val(fd,'preferred_styles')?val(fd,'preferred_styles').split(',').map(x=>x.trim()).filter(Boolean):null,notes:val(fd,'notes')||null,marketing_consent:bool(fd,'marketing_consent')},item.id)});}
 function openNewUser(){openDialog({title:'Novo usuário interno',eyebrow:'Equipe',fields:[{name:'display_name',label:'Nome',required:true},{name:'email',label:'E-mail',type:'email',required:true},{name:'password',label:'Senha inicial',type:'password',required:true},{name:'role',label:'Papel',type:'select',required:true,options:['owner','manager','staff'].map(x=>({value:x,label:roleLabels[x]}))}],values:{role:'staff'},onSubmit:async fd=>{await invokeUsers({action:'create',display_name:val(fd,'display_name'),email:val(fd,'email'),password:val(fd,'password'),role:val(fd,'role')});await audit('create_user','members',null,{email:val(fd,'email'),role:val(fd,'role')});}});}
 function openEditUser(u){openDialog({title:`Editar ${u.display_name}`,eyebrow:'Equipe',fields:[{name:'display_name',label:'Nome',required:true},{name:'role',label:'Papel',type:'select',required:true,options:['owner','manager','staff'].map(x=>({value:x,label:roleLabels[x]}))},{name:'status',label:'Status',type:'select',required:true,options:[{value:'active',label:'Ativo'},{value:'suspended',label:'Suspenso'}]}],values:u,onSubmit:async fd=>{await invokeUsers({action:'update_member',user_id:u.user_id,display_name:val(fd,'display_name'),role:val(fd,'role'),status:val(fd,'status')});await audit('update_user','members',null,{user_id:u.user_id,role:val(fd,'role'),status:val(fd,'status')});}});}
@@ -1095,6 +1121,7 @@ content.addEventListener('click',async e=>{
     else if(action==='edit-site-settings')await openSiteSettings();
     else if(action==='new-banner')await openBanner();
     else if(action==='edit-banner'){const {data}=await supabase.from('site_banners').select('*').eq('tenant_id',state.tenant.id).eq('id',id).single();await openBanner(data);}
+    else if(action==='advanced-plan'&&adminLabIsEnabled('planner'))await marketingNavigate({plan:'agenda'});
     else if(action==='open-planner')await marketingNavigate({campaign:id,tab:'overview'});
     else if(action==='back-marketing')await marketingNavigate({});
     else if(action==='back-planner')await (id?mkRoute({campaign:id,item:null,tab:marketingParams().get('tab')||'overview'}):marketingNavigate({}));
@@ -1107,7 +1134,7 @@ content.addEventListener('click',async e=>{
     else if(action==='mk-clear')await mkRoute({q:null,brand:null,format:null,status:null});
     else if(action==='mk-new-day'&&canManage()&&mkValidDay(id)){await openContent({campaign_id:marketingParams().get('campaign'),scheduled_at:marketingTimestamp(id+'T00:00',null)});}
     else if(action==='mk-jump'){const target=document.getElementById(id);if(target&&content.contains(target))target.scrollIntoView({block:'start',behavior:'auto'});}
-    else if(action==='planner-materials')await mkRoute({campaign:id,tab:'materials',item:null});
+    else if(action==='planner-materials')await (adminLabIsEnabled('planner')&&marketingParams().has('plan')?marketingNavigate({campaign:id,tab:'materials'}):mkRoute({campaign:id,tab:'materials',item:null}));
     else if(action==='view-content')await mkRoute({item:id});
     else if(action==='copy-text'){const source=b.closest('.mk-note-body')?.querySelector('[data-copy-source]');if(!source)return;if(!navigator.clipboard?.writeText)throw new Error('Cópia automática indisponível; selecione o texto manualmente.');await navigator.clipboard.writeText(source.textContent);b.textContent='Copiado';}
     else if(action==='new-campaign'&&canManage())await openCampaign();

@@ -416,3 +416,54 @@
 .work-hub :is(a,summary):is(:hover,:focus-visible){outline:2px solid var(--gold);outline-offset:1px;text-decoration:underline}
 .work-hub .work-alert,.work-hub [role=status]{color:var(--danger);font-weight:650}
 @media(max-width:760px){.work-grid{grid-template-columns:minmax(0,1fr)}.work-hub nav>strong{flex-basis:100%}.work-hub nav a{flex:1 1 42%;text-align:center}}
+
+/* LUFF Labs 4.3 – Planner */
+.pa{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;overflow-wrap:anywhere;color:var(--ink);padding-bottom:32px}
+.pa .pa-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;min-width:0;font-size:.82rem}
+.pa button[data-pa],.pa form button,.pa summary{font:inherit;font-size:.84rem;font-weight:680;min-height:44px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;cursor:pointer;color:var(--ink);background:var(--panel);max-width:100%;overflow-wrap:anywhere}
+.pa button[data-pa]:hover,.pa button[data-pa]:focus-visible,.pa summary:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+.pa button.chosen,.pa form button.chosen{background:#28241d;color:#f6dca9;border-color:var(--gold)}
+.pa [data-pa=mode]{flex:1 1 auto;padding-inline:9px}
+.pa details{margin:0 0 10px}
+.pa summary{font-size:.97rem}
+.pa details[open]>summary{border-left:4px solid var(--gold);margin-bottom:10px}
+.pa h3,.pa h4{margin:8px 0;font-size:1.04rem}
+.pa-note,.pa label,.pa small{display:block;font-size:.82rem;line-height:1.5;margin:2px 0}
+.pa progress{display:block;width:100%;height:10px;accent-color:var(--gold);margin-top:5px}
+.pa-fields,.pa-dates,.pa-numbers{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));margin-bottom:10px}
+.pa-dates{grid-column:1/-1}
+.pa-fields :is(input,select){width:100%;min-width:0;max-width:100%;height:46px;box-sizing:border-box;padding:7px;border-radius:10px;font-size:16px;background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+.pa-fields label{min-width:0}
+.pa [data-favs] .pa-row{margin:6px 0}
+.pa article{display:flex;align-items:flex-start;flex-wrap:wrap;gap:10px;padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:16px;margin-bottom:10px;font-size:.86rem;line-height:1.45}
+.pa article .pa-row{flex-basis:100%}
+.pa article img{width:66px;height:82px;object-fit:contain;background:var(--bg);border-radius:8px;font-size:.68rem}
+.pa-copy{flex:1 1 150px;min-width:0}
+.pa-copy h4{margin:4px 0}
+.pa .pa-alert,.pa [role=alert]{color:var(--danger);font-weight:650}
+.pa-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center}
+.pa .pa-cal button[data-pa]{padding:5px 0;min-height:58px;border-radius:9px}
+.pa-cal .pa-now{box-shadow:inset 0 0 0 2px var(--gold)}
+.pa-cal span{display:flex;flex-wrap:wrap;gap:2px;justify-content:center}
+.pa-dot{width:5px;height:5px;border-radius:50%;background:var(--gold)}
+.pa-dot.ready,.pa-dot.scheduled{background:#539ada}
+.pa-dot.published{background:#419969}
+.pa #pa-results,.pa #mk-detail-media{scroll-margin-top:100px}
+.pa-active #adminFloating{position:static;justify-content:flex-end;padding:0 16px 96px}
+.work-hub h3>a{padding:10px 0;border:0}
+@media(max-width:760px){
+ .pa-active.admin-menu-compact .topbar{grid-template-columns:44px minmax(0,1fr) auto;padding-block:8px;align-items:center}
+ .pa-active.admin-menu-compact .topbar .topbar-actions{grid-column:3;grid-row:1}
+ .pa-active.admin-menu-compact .topbar :is(.eyebrow,#syncBadge,.user-email){display:none}
+ .pa .pa-numbers{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pa .pa-row button[data-pa]{flex:auto;padding-inline:8px}
+ .pa-active .main{min-width:0}
+}
+
+.pa .pa-ready{color:var(--success);font-weight:650}
+.pa [aria-label="Período"]{justify-content:space-between}
+@media(max-width:760px){
+ .pa [aria-label="Atalhos"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pa [aria-label="Período"]>strong{flex:auto;text-align:center}
+ .pa [aria-label="Período"] button[data-pa]{flex:0 0 auto}
+}
