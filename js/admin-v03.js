@@ -1,5 +1,5 @@
 import { supabase, TENANT_SLUG } from './luff-supabase.js';
-import { createMarketingMedia } from './marketing-media.js?v=20261213-13';
+import { createMarketingMedia } from './marketing-media.js?v=20261213-17';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -705,8 +705,22 @@ function marketingMedia(i){
   return url&&url.protocol==='https:'?`<a class="mk-media-link" href="${esc(url.href)}" target="_blank" rel="noopener noreferrer">Abrir mídia vinculada ↗</a>`:'<p class="subtle">Endereço de mídia não disponível como link HTTPS.</p>';
 }
 
-function marketingDetail(item,campaign){
-  return `<section class="panel mk-section"><div class="mk-breadcrumb">${marketingButton('back-planner',campaign?.id||'',campaign?'← Voltar ao planner':'← Voltar ao Marketing')}</div><div class="panel-head"><div><span class="kicker">Ficha de conteúdo · ${esc(mkBrandLabel(item))}</span><h2>${esc(item.title)}</h2><p>${esc(campaign?.name||'Sem campanha vinculada')}</p></div><div class="row-actions">${marketingBadge(item.status)}${canManage()?marketingButton('edit-content',item.id,'Editar','primary'):''}</div></div><nav class="mk-detail-nav" aria-label="Atalhos da ficha">${marketingButton('mk-jump','mk-detail-caption','Legenda')}${marketingButton('mk-jump','mk-detail-media','Mídias')}${campaign?marketingButton('planner-materials',campaign.id,'Materiais da campanha'):''}</nav><div class="mk-facts"><div><span>Canal</span><strong>${esc(item.channel||'—')}</strong></div><div><span>Formato</span><strong>${esc(item.content_type||'—')}</strong></div><div><span>Data editorial</span><strong>${marketingDate(item.scheduled_at,true)}</strong></div><div><span>Publicação registrada</span><strong>${marketingDate(item.published_at,true)}</strong></div></div><p class="subtle">Horário de Brasília. Data editorial pode ser apenas referência; não confirma horário de publicação.</p><div data-media-caption-home><section data-media-caption-block><h3 id="mk-detail-caption">Legenda / roteiro</h3><div class="mk-note-body"><div class="mk-read" data-copy-source>${esc(item.caption||'Nenhuma legenda ou roteiro cadastrado.')}</div>${item.caption?marketingButton('copy-text','','Copiar texto'):''}</div></section></div><h3 id="mk-detail-media">Galeria de mídias</h3><div data-media-gallery="${esc(item.id)}" aria-live="polite">Carregando mídias…</div>${item.media_url?`<h3>Link externo legado</h3>${marketingMedia(item)}`:''}${campaign?`<div class="mk-linked"><h3>Materiais e estratégia da campanha</h3><p class="subtle">Prompts, produtos e referências que ainda não estão estruturados individualmente podem ser consultados no planner.</p>${marketingButton('planner-materials',campaign.id,'Abrir materiais')}</div>`:''}</section>`;
+function marketingNeighbors(item,items){
+ const ordered=items.filter(i=>i.campaign_id===item.campaign_id&&(i.status!=='archived'||item.status==='archived')).slice().sort((a,b)=>{
+  const date=(a.scheduled_at||'9999').localeCompare(b.scheduled_at||'9999');
+  return date||String(a.title).localeCompare(String(b.title),'pt-BR')||String(a.id).localeCompare(String(b.id));
+ });
+ const index=ordered.findIndex(i=>i.id===item.id);
+ return {previous:index>0?ordered[index-1]:null,next:index>=0&&index<ordered.length-1?ordered[index+1]:null,index:index+1,total:ordered.length};
+}
+function marketingNeighborHTML(item,items){
+ if(new URLSearchParams(location.search).get('media')==='classic')return '';
+ const n=marketingNeighbors(item,items);
+ const button=(record,label)=>record?'<button class="btn small secondary mk-neighbor" type="button" data-action="view-content" data-id="'+esc(record.id)+'"><span>'+esc(label)+'</span><strong>'+esc(record.title)+'</strong></button>':'<span class="mk-neighbor mk-neighbor-empty">'+esc(label)+' · indisponível</span>';
+ return '<nav id="mk-neighbor-anchor" class="mk-neighbors" aria-label="Navegação entre publicações"><p class="subtle">'+n.index+' de '+n.total+' · '+(item.campaign_id?'Mesma campanha':'Sem campanha')+' · ordem editorial, sem filtros</p><div>'+button(n.previous,'‹ Anterior')+button(n.next,'Próxima ›')+'</div></nav>';
+}
+function marketingDetail(item,campaign,items=[]){
+  return `<section class="panel mk-section"><div class="mk-breadcrumb">${marketingButton('back-planner',campaign?.id||'',campaign?'← Voltar ao planner':'← Voltar ao Marketing')}</div><div class="panel-head"><div><span class="kicker">Ficha de conteúdo · ${esc(mkBrandLabel(item))}</span><h2>${esc(item.title)}</h2><p>${esc(campaign?.name||'Sem campanha vinculada')}</p></div><div class="row-actions">${marketingBadge(item.status)}${canManage()?marketingButton('edit-content',item.id,'Editar','primary'):''}</div></div><nav class="mk-detail-nav" aria-label="Atalhos da ficha">${marketingButton('mk-jump','mk-detail-caption','Legenda')}${marketingButton('mk-jump','mk-detail-media','Mídias')}${new URLSearchParams(location.search).get('media')!=='classic'?marketingButton('mk-jump','mk-neighbor-anchor','Anterior / próxima'):''}${campaign?marketingButton('planner-materials',campaign.id,'Materiais da campanha'):''}</nav><div class="mk-facts"><div><span>Canal</span><strong>${esc(item.channel||'—')}</strong></div><div><span>Formato</span><strong>${esc(item.content_type||'—')}</strong></div><div><span>Data editorial</span><strong>${marketingDate(item.scheduled_at,true)}</strong></div><div><span>Publicação registrada</span><strong>${marketingDate(item.published_at,true)}</strong></div></div><p class="subtle">Horário de Brasília. Data editorial pode ser apenas referência; não confirma horário de publicação.</p><div data-media-caption-home><section data-media-caption-block><h3 id="mk-detail-caption">Legenda / roteiro</h3><div class="mk-note-body"><div class="mk-read" data-copy-source>${esc(item.caption||'Nenhuma legenda ou roteiro cadastrado.')}</div>${item.caption?marketingButton('copy-text','','Copiar texto'):''}</div></section></div><h3 id="mk-detail-media">Galeria de mídias</h3><div data-media-gallery="${esc(item.id)}" aria-live="polite">Carregando mídias…</div>${item.media_url?`<h3>Link externo legado</h3>${marketingMedia(item)}`:''}${marketingNeighborHTML(item,items)}${campaign?`<div class="mk-linked"><h3>Materiais e estratégia da campanha</h3><p class="subtle">Prompts, produtos e referências que ainda não estão estruturados individualmente podem ser consultados no planner.</p>${marketingButton('planner-materials',campaign.id,'Abrir materiais')}</div>`:''}</section>`;
 }
 
 function marketingPlanner(c,items,params){
@@ -741,7 +755,7 @@ async function renderMarketing(request){
   const campaign=campaigns.find(c=>c.id===params.get('campaign'));
   const item=items.find(i=>i.id===params.get('item'));
   if(params.has('item')){
-    if(item){content.innerHTML=marketingDetail(item,campaigns.find(c=>c.id===item.campaign_id));await marketingMediaUI.mount(item,request.saved.media);return;}
+    if(item){content.innerHTML=marketingDetail(item,campaigns.find(c=>c.id===item.campaign_id),items);await marketingMediaUI.mount(item,request.saved.media);return;}
     content.innerHTML=`<section class="panel"><p>Conteúdo não encontrado ou sem acesso.</p>${marketingButton('back-marketing','','Voltar ao Marketing')}</section>`;return;
   }
   if(params.has('campaign')){
