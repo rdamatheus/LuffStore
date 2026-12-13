@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0b0b0c">
   <title>LUFF Admin</title>
-  <link rel="stylesheet" href="../css/admin-v03.css?v=20261213-19">
+  <link rel="stylesheet" href="../css/admin-v03.css?v=20261213-20">
 </head>
 <body>
   <section id="loginView" class="login-shell">
@@ -40,7 +40,7 @@
     </div>
   </section>
 
-  <div id="app" class="app-shell" hidden>
+  <div id="app" class="app-shell" data-admin-release="20261213-20" hidden>
     <button id="adminMenuBackdrop" class="admin-menu-backdrop" type="button" aria-label="Fechar menu" tabindex="-1" hidden></button>
     <aside id="adminSidebar" class="sidebar" aria-label="Menu administrativo">
       <div class="sidebar-brand"><span class="brand-name">LUFF</span><span class="brand-sub">STORE</span><small>ADMIN</small><button type="button" id="adminMenuClose" class="admin-menu-close" aria-label="Fechar menu" hidden>×</button></div>
@@ -64,6 +64,7 @@
         <button data-view="team" class="nav-item">Equipe</button>
         <button data-view="logs" class="nav-item owner-only">Logs</button>
       </nav>
+      <div class="admin-labs-entry" id="adminLabsEntry" hidden><button type="button" id="adminLabsOpen" class="admin-labs-open"><span>LUFF Labs</span><small id="adminLabsBadge">Modo estável</small></button><small class="admin-release-label">Versão <span id="adminReleaseLabel">20261213-20</span></small></div>
       <label id="adminThemeControl" class="admin-theme-control" hidden>Aparência<select id="adminThemeChoice"><option value="light">Claro</option><option value="dark">Escuro</option><option value="auto">Automático</option></select></label>
       <button id="adminMenuMode" class="admin-menu-mode" type="button" hidden>Usar menu clássico</button>
       <div class="sidebar-foot">
@@ -84,10 +85,12 @@
     </main>
   </div>
 
+  <dialog id="adminLabsDialog" class="dialog admin-quick-dialog admin-labs-dialog" aria-labelledby="adminLabsTitle"><div class="dialog-card"><div class="dialog-head"><div><span class="eyebrow">LUFF Digital</span><h2 id="adminLabsTitle">LUFF Labs</h2></div><button type="button" class="icon-btn" id="adminLabsClose" aria-label="Fechar">×</button></div><p class="subtle">Recursos experimentais deste navegador. As melhorias homologadas, os dados e as permissões não são alterados por estes controles.</p><div id="adminLabsVersion" class="admin-labs-version"></div><p id="adminLabsSafe" class="admin-labs-safe" hidden>Modo de segurança pela URL: todos os experimentos estão desativados. Abra o painel sem o parâmetro labs=off para voltar às preferências locais.</p><label class="admin-labs-master"><input type="checkbox" id="adminLabsMaster"><span><strong>Permitir recursos experimentais</strong><small>Somente recursos disponibilizados e selecionados abaixo.</small></span></label><div id="adminLabsFeatures" class="admin-labs-features"></div><p id="adminLabsMessage" class="subtle" role="status"></p><div class="admin-labs-actions"><button type="button" class="btn secondary" id="adminLabsReset">Restaurar modo estável</button><button type="button" class="btn primary" id="adminLabsApply">Salvar e aplicar</button></div><p class="subtle admin-labs-foot">Reversão de código: base homologada 20261213-19. <a href="https://github.com/rdamatheus/LuffStore/blob/master/docs/CHANGELOG.md" target="_blank" rel="noopener noreferrer">Documentação de versões</a>.</p></div></dialog>
+
   <dialog id="adminQuickDialog" class="dialog admin-quick-dialog" aria-labelledby="adminQuickTitle"><div class="dialog-card"><div class="dialog-head"><h2 id="adminQuickTitle">Atalhos</h2><button type="button" class="icon-btn" id="adminQuickClose" aria-label="Fechar">×</button></div><div id="adminQuickBody"></div></div></dialog>
 
   <dialog id="entityDialog" class="dialog"><form method="dialog" id="entityForm" class="dialog-card"><div class="dialog-head"><div><span class="eyebrow" id="dialogEyebrow">Cadastro</span><h2 id="dialogTitle">Novo item</h2></div><button type="button" id="dialogClose" class="icon-btn" aria-label="Fechar">×</button></div><div id="dialogFields" class="form-grid"></div><p id="dialogDirtyStatus" class="admin-dirty-status" role="status" hidden>Alterações não salvas</p><div class="dialog-actions"><button type="button" id="dialogCancel" class="btn secondary">Cancelar</button><button type="submit" class="btn primary">Salvar</button></div><p id="dialogError" class="error"></p></form></dialog>
 
-  <script type="module" src="../js/admin-v03.js?v=20261213-18"></script>
+  <script type="module" src="../js/admin-v03.js?v=20261213-20"></script>
 </body>
 </html>
