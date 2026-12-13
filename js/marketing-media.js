@@ -52,7 +52,7 @@ function mediaCard(r,final=false,index=0){
 function galleryHTML(item,rows){
  const finals=rows.filter(r=>r.category==='final');
  const groups=[['reference','Fotos e vídeos de referência'],['draft','Versões em produção']];
- return `<div class="mk-media-gallery"><div class="mk-calendar-head"><strong>${rows.length} arquivo(s) privado(s)</strong>${btn('refresh','Atualizar',item.id)}</div><p class="subtle">Prévia interna. Arquivos originais com acesso autenticado.</p><section class="mk-final-section"><h3>Artes finais · ${finals.length}</h3>${finals.length?`<div class="mk-final-post" data-final-post aria-label="Prévia das artes finais"><header class="mk-final-header"><div class="mk-final-mark" aria-hidden="true">✓</div><div><strong>Artes finais</strong><small>Prévia da publicação · ordem registrada</small></div><span class="mk-final-total">${finals.length} ${finals.length===1?'arquivo':'arquivos'}</span></header><div class="mk-final-slides">${finals.map((r,i)=>mediaCard(r,true,i)).join('')}</div>${finals.length>1?`<nav class="mk-final-nav" aria-label="Navegação do carrossel"><button type="button" class="mk-final-arrow" data-final-step="-1" aria-label="Arte anterior" disabled>‹</button><span data-final-count role="status">1 / ${finals.length}</span><button type="button" class="mk-final-arrow" data-final-step="1" aria-label="Próxima arte">›</button></nav>`:''}<div data-final-caption-slot></div></div>`:'<p class="subtle">Nenhuma arte final vinculada.</p>'}</section>${groups.map(([key,label])=>{const list=rows.filter(r=>r.category===key);return `<details class="mk-media-fold"><summary><span>${label}</span><span class="mk-fold-count">${list.length}</span><span class="mk-fold-arrow" aria-hidden="true">⌄</span></summary><div class="mk-fold-body">${list.length?`<div class="mk-media-grid">${list.map(r=>mediaCard(r)).join('')}</div>`:'<p class="subtle">Nenhum arquivo nesta categoria.</p>'}</div></details>`;}).join('')}${canManage()?`<details class="mk-media-fold"><summary><span>Adicionar arquivos</span><span class="mk-fold-arrow" aria-hidden="true">⌄</span></summary><div class="mk-fold-body"><div class="mk-media-upload"><label>Classificação dos novos arquivos<select data-media-category>${options('reference')}</select></label><label>Fotos e vídeos (até 50 MB por arquivo)<input type="file" data-media-files multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"></label>${btn('upload','Enviar arquivos',item.id,'primary')}<p class="mk-media-status" data-media-status role="status"></p></div></div></details>`:''}</div>`;
+ return `<div class="mk-media-gallery"><div class="mk-calendar-head"><strong>${rows.length} arquivo(s) privado(s)</strong>${btn('refresh','Atualizar',item.id)}</div><p class="subtle">Prévia interna. Arquivos originais com acesso autenticado.</p><section class="mk-final-section"><h3>Artes finais · ${finals.length}</h3>${finals.length?`<div class="mk-final-post" data-final-post aria-label="Prévia das artes finais"><header class="mk-final-header"><div class="mk-final-mark" aria-hidden="true">✓</div><div><strong>Artes finais</strong><small>Prévia da publicação · ordem registrada</small></div><span class="mk-final-total">${finals.length} ${finals.length===1?'arquivo':'arquivos'}</span></header><div class="mk-final-slides">${finals.map((r,i)=>mediaCard(r,true,i)).join('')}</div>${finals.length>1?`<nav class="mk-final-nav" aria-label="Navegação do carrossel"><button type="button" class="mk-final-arrow" data-final-step="-1" aria-label="Arte anterior" disabled>‹</button><span data-final-count role="status">1 / ${finals.length}</span><button type="button" class="mk-final-arrow" data-final-step="1" aria-label="Próxima arte">›</button></nav>`:''}<div data-final-caption-slot></div></div>`:'<p class="subtle">Nenhuma arte final vinculada.</p>'}</section>${groups.map(([key,label])=>{const list=rows.filter(r=>r.category===key);return `<details class="mk-media-fold" data-media-fold-key="${esc(key)}"><summary><span>${label}</span><span class="mk-fold-count">${list.length}</span><span class="mk-fold-arrow" aria-hidden="true">⌄</span></summary><div class="mk-fold-body">${list.length?`<div class="mk-media-grid">${list.map(r=>mediaCard(r)).join('')}</div>`:'<p class="subtle">Nenhum arquivo nesta categoria.</p>'}</div></details>`;}).join('')}${canManage()?`<details class="mk-media-fold" data-media-fold-key="upload"><summary><span>Adicionar arquivos</span><span class="mk-fold-arrow" aria-hidden="true">⌄</span></summary><div class="mk-fold-body"><div class="mk-media-upload"><label>Classificação dos novos arquivos<select data-media-category>${options('reference')}</select></label><label>Fotos e vídeos (até 50 MB por arquivo)<input type="file" data-media-files multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"></label>${btn('upload','Enviar arquivos',item.id,'primary')}<p class="mk-media-status" data-media-status role="status"></p></div></div></details>`:''}</div>`;
 }
   async function getRow(id){
     const {data,error}=await supabase.from('marketing_media').select('*').eq('tenant_id',state.tenant.id).eq('id',id).single();if(error)throw error;return data;
@@ -156,7 +156,21 @@ function showFinal(post,rows,index){
  // Request only the currently displayed final. Renew on revisiting to avoid expired signed URLs.
  showPreview(row,target,visible).catch(()=>{if(target.isConnected&&visible())target.textContent='Prévia indisponível. Use Visualizar ampliado.';});
 }
-async function mount(item){
+function captureView(host=content.querySelector('[data-media-gallery]')){
+ if(!host)return null;
+ const post=host.querySelector('[data-final-post]');
+ const active=post?.querySelector('[data-final-index="'+(post.dataset.finalActive||'0')+'"]');
+ return {id:host.dataset.mediaGallery,activeId:active?.dataset.mediaRow||null,
+   folds:Array.from(host.querySelectorAll('[data-media-fold-key][open]'),el=>el.dataset.mediaFoldKey),
+   organize:Array.from(host.querySelectorAll('[data-media-row] .mk-media-organize[open]'),el=>el.closest('[data-media-row]').dataset.mediaRow)};
+}
+function restoreMediaView(host,saved){
+ if(!saved||saved.id!==host.dataset.mediaGallery)return;
+ host.querySelectorAll('[data-media-fold-key]').forEach(el=>{el.open=saved.folds.includes(el.dataset.mediaFoldKey);});
+ host.querySelectorAll('[data-media-row] .mk-media-organize').forEach(el=>{el.open=saved.organize.includes(el.closest('[data-media-row]').dataset.mediaRow);});
+}
+function mediaActiveIndex(rows,saved){return Math.max(0,rows.findIndex(r=>r.id===saved?.activeId));}
+async function mount(item,savedView=null){
  const host=content.querySelector('[data-media-gallery]');
  if(!host||host.dataset.mediaGallery!==item.id)return;
  const tenant=state.tenant?.id,user=state.session?.user?.id,request={};
@@ -165,18 +179,23 @@ async function mount(item){
  const current=()=>host.isConnected&&mountRequests.get(host)===request&&state.tenant?.id===tenant&&state.session?.user?.id===user;
  try{
   const rows=await list(item.id);if(!current())return;
+  const localRefresh=!!host.querySelector('.mk-media-gallery');
+  const saved=savedView?.id===item.id?savedView:captureView(host);
+  const position=localRefresh?{x:window.scrollX,y:window.scrollY}:null;
   const captionHome=content.querySelector('[data-media-caption-home]');
   const caption=content.querySelector('[data-media-caption-block]');
   if(captionHome&&caption)captionHome.append(caption);
   host.querySelectorAll('[data-media-preview]').forEach(releasePreview);
   host.innerHTML=galleryHTML(item,rows);
+  restoreMediaView(host,saved);
   const post=host.querySelector('[data-final-post]');
   if(post){
     const slot=post.querySelector('[data-final-caption-slot]');
     if(slot&&caption)slot.append(caption);
     finalRows.set(post,rows.filter(r=>r.category==='final'));
-    showFinal(post,finalRows.get(post),0);
+    showFinal(post,finalRows.get(post),mediaActiveIndex(finalRows.get(post),saved));
   }
+  if(position)window.scrollTo(position.x,position.y);
   const previews=Array.from(host.querySelectorAll('.mk-media-fold [data-media-preview]'));
   const byId=new Map(rows.map(r=>[r.id,r]));
   const load=target=>{const row=byId.get(target.dataset.mediaPreview);const fold=target.closest('details.mk-media-fold');if(!row||!fold?.open||!row.mime_type.startsWith('image/')||target.querySelector('img'))return;
@@ -293,7 +312,7 @@ async function mount(item){
     finally{b.disabled=false;controls.forEach(el=>el.disabled=false);}
   });
   // Navigation/session changes call this exported cleanup, not the viewer's internal close.
-  return {mount,importHTML,closeViewer:()=>{
+  return {mount,importHTML,captureView,closeViewer:()=>{
     closeViewer();
     content.querySelectorAll('[data-media-gallery] [data-media-preview]').forEach(releasePreview);
     content.querySelectorAll('[data-media-gallery]').forEach(host=>mountRequests.delete(host));
