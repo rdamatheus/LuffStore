@@ -292,5 +292,10 @@ async function mount(item){
     }catch(error){if(status?.isConnected)setStatus(status,error.message||'Falha na operação.',true);else flash(error.message||'Falha na operação.','danger');}
     finally{b.disabled=false;controls.forEach(el=>el.disabled=false);}
   });
-  return {mount,importHTML,closeViewer};
+  // Navigation/session changes call this exported cleanup, not the viewer's internal close.
+  return {mount,importHTML,closeViewer:()=>{
+    closeViewer();
+    content.querySelectorAll('[data-media-gallery] [data-media-preview]').forEach(releasePreview);
+    content.querySelectorAll('[data-media-gallery]').forEach(host=>mountRequests.delete(host));
+  }};
 }
