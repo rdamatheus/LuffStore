@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0b0b0c">
   <title>LUFF Admin</title>
-  <link rel="stylesheet" href="../css/admin-v03.css?v=20261213-15">
+  <link rel="stylesheet" href="../css/admin-v03.css?v=20261213-16">
 </head>
 <body>
   <section id="loginView" class="login-shell">
@@ -44,6 +44,7 @@
     <button id="adminMenuBackdrop" class="admin-menu-backdrop" type="button" aria-label="Fechar menu" tabindex="-1" hidden></button>
     <aside id="adminSidebar" class="sidebar" aria-label="Menu administrativo">
       <div class="sidebar-brand"><span class="brand-name">LUFF</span><span class="brand-sub">STORE</span><small>ADMIN</small><button type="button" id="adminMenuClose" class="admin-menu-close" aria-label="Fechar menu" hidden>×</button></div>
+      <section id="adminFavorites" class="admin-favorites" hidden><div class="admin-favorites-head"><strong>Favoritos</strong><button type="button" data-ux-action="favorites">Editar</button></div><div id="adminFavoriteLinks"></div><button type="button" id="adminResume" data-ux-action="resume" hidden>Continuar de onde parei</button></section>
       <nav class="nav">
         <button data-view="dashboard" class="nav-item active">Visão geral</button>
         <span class="nav-label">Catálogo</span>
@@ -74,14 +75,18 @@
       <header class="topbar">
         <button id="adminMenuToggle" class="admin-menu-toggle" type="button" aria-label="Abrir menu" aria-controls="adminSidebar" aria-expanded="false" hidden><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
         <div><span id="sectionEyebrow" class="eyebrow">LUFF Digital</span><h1 id="sectionTitle">Visão geral</h1></div>
-        <div class="topbar-actions"><span id="syncBadge" class="status neutral">Velo não configurado</span><span id="userEmail" class="user-email"></span></div>
+        <div class="topbar-actions"><span id="syncBadge" class="status neutral">Velo não configurado</span><span id="userEmail" class="user-email"></span><button type="button" id="adminSearch" class="admin-ux-search" data-ux-action="search" aria-label="Busca rápida" hidden><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg></button></div>
       </header>
       <section id="content" class="content" aria-live="polite"></section>
+      <nav id="adminBottom" class="admin-bottom" aria-label="Atalhos de navegação" hidden></nav>
+      <div id="adminFloating" class="admin-floating" hidden><button type="button" data-ux-action="top" aria-label="Voltar ao início do conteúdo">↑</button><button type="button" data-ux-action="actions" aria-label="Ações rápidas">+</button></div>
     </main>
   </div>
 
+  <dialog id="adminQuickDialog" class="dialog admin-quick-dialog" aria-labelledby="adminQuickTitle"><div class="dialog-card"><div class="dialog-head"><h2 id="adminQuickTitle">Atalhos</h2><button type="button" class="icon-btn" id="adminQuickClose" aria-label="Fechar">×</button></div><div id="adminQuickBody"></div></div></dialog>
+
   <dialog id="entityDialog" class="dialog"><form method="dialog" id="entityForm" class="dialog-card"><div class="dialog-head"><div><span class="eyebrow" id="dialogEyebrow">Cadastro</span><h2 id="dialogTitle">Novo item</h2></div><button type="button" id="dialogClose" class="icon-btn" aria-label="Fechar">×</button></div><div id="dialogFields" class="form-grid"></div><div class="dialog-actions"><button type="button" id="dialogCancel" class="btn secondary">Cancelar</button><button type="submit" class="btn primary">Salvar</button></div><p id="dialogError" class="error"></p></form></dialog>
 
-  <script type="module" src="../js/admin-v03.js?v=20261213-15"></script>
+  <script type="module" src="../js/admin-v03.js?v=20261213-16"></script>
 </body>
 </html>
