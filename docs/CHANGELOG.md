@@ -8,7 +8,7 @@
 - Modo de emergência `/admin/?labs=off#marketing`: força todos os gates desligados, independentemente da preferência armazenada. Painel sinaliza modo de segurança; não modifica preferências salvas. Pode voltar à URL normal após diagnóstico. Os fallbacks `menu=classic`, `ux=classic`, `media=classic` e `polish=classic` permanecem independentes.
 - Reversão técnica: manter a branch de referência `stable-20261213-19` no commit 5c9770ebff8d33b833f14a9a690ff59f45efd627; reverter somente commits da etapa 4.1 ou dos experimentos afetados, revisar alterações posteriores e atualizar versão de assets. Não fazer reset destrutivo nem alterar dados. Versão 20261213-20.
 - Etapas seguintes (ainda não implementadas): 4.2 central de trabalho; 4.3 Planner avançado; 4.4 estúdio de conteúdo para consulta; 4.5 experiência de aplicativo. Alterações de banco, permissões, integrações, site comercial e regras de negócio continuam fora do escopo.
-- Testes de lógica, sintaxe e escopo realizados; homologação visual iPhone e confirmação do workflow desta versão pendentes.
+- Testes de lógica, sintaxe e escopo realizados; homologação no iPhone confirmada pelo responsável, incluindo restauração do modo estável e nova permissão de experimentos. Validate LUFF concluído com sucesso. Nenhum recurso futuro disponibilizado; a etapa 4.2 requer aprovação de escopo antes da implementação.
 
 
 ## 2026-12-13 — Admin UX: correção de contraste da barra inferior
