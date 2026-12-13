@@ -175,6 +175,7 @@ async function authorize(session){
 
 function showLogin(message=''){
   closeAdminMenu(false);
+  uxReset();
   marketingMediaUI.closeViewer();
   adminScrollReset();
   state.session=null; state.member=null; state.tenant=null;
@@ -288,6 +289,167 @@ $('#logoutBtn').addEventListener('click', async()=>{ closeAdminMenu(false); awai
 $$('.nav-item').forEach(b=>b.addEventListener('click',()=>{closeAdminMenu();navigate(b.dataset.view);}));
 window.addEventListener('popstate',()=>{closeAdminMenu();if(state.session)renderView(routeFromHash());});
 
+// Optional Admin navigation enhancements. No database writes or persisted business data.
+const adminUXEnabled=new URLSearchParams(location.search).get('ux')!=='classic';
+const adminUXDialog=$('#adminQuickDialog'),adminUXBody=$('#adminQuickBody');
+const adminUXFavoritesKey='luff-admin-favorites-v1';
+const adminUXDefaults=['marketing','products','dashboard'];
+let adminUXRecent=[],adminUXIndex=null,adminUXGeneration=0,adminUXMode='';
+const adminUXIcons={dashboard:'⌂',planner:'▦',marketing:'◈',products:'□'};
+function uxAllowed(view){return views.includes(view)&&(view!=='logs'||isOwner());}
+function uxFavorites(raw){
+ const values=Array.isArray(raw)?raw:adminUXDefaults;
+ return [...new Set(values.filter(uxAllowed))].slice(0,5);
+}
+function uxReadFavorites(){
+ try{return uxFavorites(JSON.parse(localStorage.getItem(adminUXFavoritesKey)||'null'));}catch{return uxFavorites(null);}
+}
+function uxWriteFavorites(values){
+ try{localStorage.setItem(adminUXFavoritesKey,JSON.stringify(uxFavorites(values)));}catch{}
+}
+function uxButton(action,label,value='',className=''){
+ return '<button type="button" class="'+esc(className)+'" data-ux-action="'+esc(action)+'" data-ux-value="'+esc(value)+'">'+esc(label)+'</button>';
+}
+function uxRoute(view,params={}){
+ if(view!=='marketing')return '#'+view;
+ const q=new URLSearchParams();Object.entries(params).forEach(([k,v])=>{if(v)q.set(k,v);});
+ return '#marketing'+(q.size?'?'+q.toString():'');
+}
+function uxRouteAllowed(hash){
+ if(typeof hash!=='string'||!hash.startsWith('#'))return false;
+ const [view,query]=hash.slice(1).split('?');
+ return uxAllowed(view)&&(!query||view==='marketing');
+}
+function uxRemember(hash,label){
+ if(!uxRouteAllowed(hash))return;
+ adminUXRecent=[{hash,label},...adminUXRecent.filter(r=>r.hash!==hash)].slice(0,8);
+ uxRender();
+}
+function uxResumeEntry(){return adminUXRecent.find(r=>r.hash.startsWith('#marketing?')&&r.hash!==location.hash)||adminUXRecent.find(r=>r.hash!==location.hash)||null;}
+function uxRender(){
+ if(!adminUXEnabled)return;
+ app.classList.add('admin-ux-enabled');
+ const active=state.view,p=active==='marketing'?marketingParams():null;
+ const resume=uxResumeEntry();
+ $('#adminFavorites').hidden=false;
+ $('#adminFavoriteLinks').innerHTML=uxReadFavorites().map(v=>uxButton('route',viewMeta[v][1],uxRoute(v),'admin-favorite-link')).join('');
+ $('#adminResume').hidden=!resume;
+ $('#adminResume').textContent=resume?'Continuar: '+resume.label:'Continuar de onde parei';
+ $('#adminSearch').hidden=false;$('#adminFloating').hidden=false;$('#adminBottom').hidden=false;
+ $('#adminBottom').innerHTML=[['dashboard','Início'],['planner','Planner'],['marketing','Marketing'],['products','Produtos']].map(([v,label])=>{
+   const selected=v==='planner'?active==='marketing'&&!!p.get('campaign')&&!p.get('item'):v==='marketing'?active==='marketing'&&(!p.get('campaign')||!!p.get('item')):active===v;
+   return '<button type="button" data-ux-action="'+(v==='planner'?'planner':'route')+'" data-ux-value="'+esc(v==='planner'?'':uxRoute(v))+'" '+(selected?'aria-current="page"':'')+'><span aria-hidden="true">'+adminUXIcons[v]+'</span><small>'+label+'</small></button>';
+ }).join('');
+}
+function uxReset(){
+ adminUXGeneration++;adminUXRecent=[];adminUXIndex=null;adminUXMode='';
+ if(adminUXDialog.open)adminUXDialog.close();
+ adminUXBody.replaceChildren();
+}
+async function uxLoadIndex(){
+ const tenant=state.tenant?.id,user=state.session?.user?.id;
+ if(!tenant||!user)throw Error('Sessão indisponível.');
+ const [campaigns,items]=await Promise.all([
+  supabase.from('marketing_campaigns').select('id,name,status,starts_at,ends_at').eq('tenant_id',tenant).order('updated_at',{ascending:false}),
+  supabase.from('marketing_content').select('id,title,campaign_id,scheduled_at,status').eq('tenant_id',tenant).order('scheduled_at',{ascending:true,nullsFirst:false})
+ ]);
+ if(state.tenant?.id!==tenant||state.session?.user?.id!==user)throw Error('Sessão alterada.');
+ if(campaigns.error||items.error)throw campaigns.error||items.error;
+ return {campaigns:campaigns.data||[],items:items.data||[]};
+}
+function uxPlannerCampaign(index,p){
+ const direct=p?.get('campaign'),item=p?.get('item');
+ const linked=index.items.find(i=>i.id===item)?.campaign_id;
+ const recent=adminUXRecent.map(r=>new URLSearchParams(r.hash.split('?')[1]||'').get('campaign')).find(id=>index.campaigns.some(c=>c.id===id));
+ return index.campaigns.find(c=>c.id===(linked||direct))||index.campaigns.find(c=>c.id===recent)||index.campaigns.find(c=>c.status==='active')||index.campaigns[0]||null;
+}
+async function uxGo(hash){
+ if(!state.session||!uxRouteAllowed(hash))return;
+ if(adminUXDialog.open)adminUXDialog.close();closeAdminMenu();
+ const [view,query]=hash.slice(1).split('?');
+ if(view==='marketing')await marketingNavigate(Object.fromEntries(new URLSearchParams(query||'')));
+ else navigate(view);
+}
+function uxSearchResults(query,index){
+ const q=mkNormalize(query);
+ const entries=views.filter(uxAllowed).map(v=>({label:viewMeta[v][1],kind:'Módulo',hash:uxRoute(v)}));
+ if(index){
+  index.campaigns.forEach(c=>entries.push({label:c.name,kind:'Campanha',hash:uxRoute('marketing',{campaign:c.id,tab:'overview'})}));
+  index.items.forEach(i=>entries.push({label:i.title,kind:'Conteúdo',hash:uxRoute('marketing',{campaign:i.campaign_id,item:i.id})}));
+ }
+ return entries.filter(e=>!q||mkNormalize(e.label+' '+e.kind).includes(q)).slice(0,30);
+}
+function uxRenderSearch(){
+ const field=$('#adminQuickQuery'),host=$('#adminQuickResults');if(!field||!host)return;
+ const entries=uxSearchResults(field.value,adminUXIndex);
+ host.innerHTML=entries.length?entries.map(e=>'<button type="button" class="admin-quick-result" data-ux-action="route" data-ux-value="'+esc(e.hash)+'"><strong>'+esc(e.label)+'</strong><small>'+esc(e.kind)+'</small></button>').join(''):'<p class="subtle">Nenhum resultado.</p>';
+}
+async function uxOpen(mode){
+ if(!adminUXEnabled||!state.session||!state.tenant||typeof adminUXDialog.showModal!=='function')return;
+ closeAdminMenu();
+ if(adminUXDialog.open)adminUXDialog.close();
+ const generation=++adminUXGeneration;adminUXMode=mode;
+ $('#adminQuickTitle').textContent={search:'Busca rápida',favorites:'Favoritos',actions:'Ações rápidas'}[mode];
+ if(mode==='search'){
+  adminUXIndex=null;
+  adminUXBody.innerHTML='<label class="admin-quick-label">Buscar módulos, campanhas ou publicações<input id="adminQuickQuery" type="search" maxlength="150" placeholder="Ex.: presentes" autocomplete="off"></label><p id="adminQuickStatus" class="subtle" role="status">Carregando conteúdos autorizados…</p><div id="adminQuickResults" class="admin-quick-results"></div>';
+  uxRenderSearch();
+ }else if(mode==='favorites'){
+  const favorites=uxReadFavorites();
+  adminUXBody.innerHTML='<p class="subtle">Selecione até cinco módulos. Preferência deste navegador.</p><form id="adminFavoritesForm">'+views.filter(uxAllowed).map(v=>'<label class="admin-favorite-choice"><input type="checkbox" name="favorite" value="'+esc(v)+'" '+(favorites.includes(v)?'checked':'')+'>'+esc(viewMeta[v][1])+'</label>').join('')+'<p id="adminFavoritesError" class="error" role="alert"></p><button class="btn primary" type="submit">Salvar favoritos</button></form>';
+ }else{
+  adminUXBody.innerHTML='<div class="admin-quick-results">'+(canManage()?uxButton('new-content','Novo conteúdo')+uxButton('new-campaign','Nova campanha')+uxButton('import','Importar mídias'):'')+uxButton('planner','Abrir calendário')+(uxResumeEntry()?uxButton('resume','Retomar última tela'):'')+uxButton('top','Voltar ao início do conteúdo')+'</div>';
+ }
+ adminUXDialog.showModal();
+ if(mode==='search'){
+  $('#adminQuickQuery').focus({preventScroll:true});
+  try{const index=await uxLoadIndex();if(generation!==adminUXGeneration||!adminUXDialog.open||adminUXMode!=='search')return;adminUXIndex=index;$('#adminQuickStatus').textContent='Até 30 resultados · somente registros acessíveis.';uxRenderSearch();}
+  catch{if(generation===adminUXGeneration&&adminUXDialog.open&&adminUXMode==='search')$('#adminQuickStatus').textContent='Não foi possível carregar campanhas e conteúdos. Busca de módulos disponível.';}
+ }
+}
+async function uxAction(action,value){
+ if(!adminUXEnabled||!state.session)return;
+ if(['search','favorites','actions'].includes(action)){await uxOpen(action);return;}
+ if(action==='route'){await uxGo(value);return;}
+ if(action==='resume'){const entry=uxResumeEntry();if(entry)await uxGo(entry.hash);return;}
+ if(action==='top'){if(adminUXDialog.open)adminUXDialog.close();adminScrollRestore(0);return;}
+ if(action==='planner'){
+  const session=adminScrollSessionKey(),hash=location.hash;
+  if(adminUXDialog.open)adminUXDialog.close();
+  const index=await uxLoadIndex();if(session!==adminScrollSessionKey()||hash!==location.hash)return;
+  const campaign=uxPlannerCampaign(index,state.view==='marketing'?marketingParams():null);
+  await uxGo(uxRoute('marketing',campaign?{campaign:campaign.id,tab:'calendar'}:{}));return;
+ }
+ if(!canManage()||!['new-content','new-campaign','import'].includes(action))return;
+ if(adminUXDialog.open)adminUXDialog.close();
+ const session=adminScrollSessionKey(),params=state.view==='marketing'?marketingParams():null;
+ const campaign=params?.get('campaign')||null;
+ if(action==='import'){
+  await marketingNavigate({});if(session!==adminScrollSessionKey()||location.hash!=='#marketing')return;
+  content.querySelector('[data-media-package]')?.scrollIntoView({block:'center'});return;
+ }
+ if(state.view!=='marketing'){await marketingNavigate({});if(session!==adminScrollSessionKey()||state.view!=='marketing')return;}
+ if(action==='new-campaign')await openCampaign();
+ else await openContent(campaign?{campaign_id:campaign}:{});
+}
+if(adminUXEnabled){
+ document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-ux-action]');if(!b||b.disabled)return;
+  b.disabled=true;
+  try{await uxAction(b.dataset.uxAction,b.dataset.uxValue||'');}catch(error){if(state.session)flash(error.message||'Não foi possível abrir o atalho.','danger');}
+  finally{b.disabled=false;}
+ });
+ $('#adminQuickClose').addEventListener('click',()=>adminUXDialog.close());
+ adminUXDialog.addEventListener('close',()=>{adminUXGeneration++;adminUXMode='';adminUXIndex=null;adminUXBody.replaceChildren();});
+ adminUXDialog.addEventListener('input',e=>{if(e.target.id==='adminQuickQuery')uxRenderSearch();});
+ adminUXDialog.addEventListener('submit',e=>{
+  if(e.target.id!=='adminFavoritesForm')return;e.preventDefault();
+  const values=new FormData(e.target).getAll('favorite');
+  if(values.length>5){$('#adminFavoritesError').textContent='Selecione até cinco módulos.';return;}
+  uxWriteFavorites(values);adminUXDialog.close();uxRender();
+ });
+}
+
 const adminScrollPositions=new Map();
 let adminScrollRendered=null,adminScrollPending=null,adminScrollSession='';
 function adminScrollKey(view,p){
@@ -344,6 +506,11 @@ function adminScrollFinish(request){
  adminScrollRestoreControls(request.saved);
  content.style.minHeight='';content.inert=false;content.removeAttribute('aria-busy');
  adminScrollRestore(request.saved.offset);
+ if(adminUXEnabled){
+  const heading=content.querySelector('.mk-section .panel-head h2,.mk-hero h2');
+  const label=request.view==='marketing'&&marketingParams().get('item')&&heading?heading.textContent:request.view==='marketing'&&marketingParams().get('campaign')&&heading?heading.textContent+' · '+(marketingParams().get('tab')||'Visão geral'):viewMeta[request.view][1];
+  uxRemember(request.hash||uxRoute(request.view),label);
+ }
 }
 
 async function renderView(view){
