@@ -523,14 +523,13 @@ function openAdminLabs(){
  if(app.hidden||!state.session||!state.tenant||adminLabsDialog.open||dialog.open||adminUXDialog.open)return;
  if(typeof adminLabsDialog.showModal!=='function')return;
  closeAdminMenu();
- adminLabsSettings=readAdminLabs();
  refreshAdminLabsEntry();
  $('#adminLabsVersion').textContent='Versão atual: '+(app.dataset.adminRelease||'não identificada')+' · Base estável: 20261213-19';
  $('#adminLabsSafe').hidden=!adminLabsSafeMode;
  adminLabsMaster.checked=!adminLabsSafeMode&&adminLabsSettings.enabled;
  adminLabsMaster.disabled=adminLabsSafeMode;
  adminLabsFeatures.innerHTML=adminLabsRegistry.map(f=>'<div class="admin-labs-feature">'+(f.available?'<label><input type="checkbox" data-lab-feature="'+esc(f.id)+'" '+(adminLabsSettings.features.includes(f.id)?'checked':'')+'><strong>'+esc(f.title)+'</strong></label>':'<div class="admin-labs-feature-head"><strong>'+esc(f.title)+'</strong><small>Em planejamento</small></div>')+'<p>'+esc(f.description)+'</p></div>').join('');
- adminLabsMessage.textContent=adminLabsSafeMode?'O modo de segurança prevalece sobre preferências salvas.':'Ainda não há experimentos liberados nesta versão. Permitir experimentos não ativa recursos em planejamento.';
+ adminLabsMessage.textContent=adminLabsSafeMode?'O modo de segurança prevalece sobre preferências salvas.':adminLabsRegistry.some(f=>f.available)?'Escolha os recursos disponibilizados e salve para aplicar.':'Ainda não há experimentos liberados nesta versão. Permitir experimentos não ativa recursos em planejamento.';
  $('#adminLabsApply').disabled=adminLabsSafeMode;
  $('#adminLabsReset').disabled=adminLabsSafeMode;
  refreshAdminLabsControls();
