@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-13 — Admin: menu sanduíche reversível no celular
+
+- Homologação 20261213-14: responsável confirmou que a navegação/rolagem funciona normalmente.
+- Menu compacto em telas até 760px, padrão no celular. Usa os botões, rótulos, grupos e permissões originais; abre em painel lateral com fundo escurecido, fecha pelo X, toque fora, Escape ou seleção de módulo. Cabeçalho compacto fixo ao rolar. Desktop preserva sidebar clássica.
+- Reversão imediata: botão Usar menu clássico dentro do menu; no modo clássico, botão Usar menu sanduíche. Preferência local no navegador, sem gravação no banco. URL /admin/?menu=classic#marketing força modo clássico mesmo se a preferência salva for compacta. Sem JavaScript de melhoria, layout clássico permanece.
+- Base de rollback integral: commit 24af28aa8776376c002e65ad16e7299034273b72 (versão 20261213-14, homologada); reverter somente commits desta entrega, preservando alterações posteriores. Não alterar dados.
+- Versão 20261213-15. Testes simulados de interação, sintaxe e comparação de escopo; homologação visual iPhone pendente. Site público, formulários, consultas, permissões, integração e mídia preservados.
+
+
 ## 2026-12-13 — Admin: continuidade de rolagem em todos os módulos
 
 - Autorização específica do responsável: estender a correção de navegação do Marketing a todo o painel administrativo. Não autoriza outras mudanças nos módulos ou no site público.
