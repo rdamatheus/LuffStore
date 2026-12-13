@@ -372,7 +372,7 @@
 [data-admin-theme="dark"] .mk-media-status{color:var(--success)}
 [data-admin-theme="dark"] .mk-media-status.media-error{color:var(--danger)}
 [data-admin-theme="dark"] .mk-media-preview:not(.mk-final-stage){background:#25272b}
-[data-admin-theme="dark"] .admin-bottom{background:#1b1d20}
+[data-admin-theme="dark"] .admin-ux-enabled.admin-menu-compact .admin-bottom{background:#1b1d20;border-top-color:var(--line)}
 [data-admin-theme="dark"] .admin-bottom button:not([aria-current="page"]){color:#bdb7ac}
 [data-admin-theme="dark"] .admin-theme-control select{color:#eee4cf;background:#201e1b}
 [data-admin-theme="dark"] .mk-presentation .mk-final-post,[data-admin-theme="dark"] .mk-presentation .mk-final-header,[data-admin-theme="dark"] .mk-presentation .mk-final-nav,[data-admin-theme="dark"] .mk-presentation .mk-final-slide{background:#171718;color:#fff}
