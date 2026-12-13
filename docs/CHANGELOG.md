@@ -4,7 +4,7 @@
 
 - Homologação da versão 20261213-18: responsável informou 19 de 20 testes aprovados no iPhone (aparência clara/escura/automática, persistência, calendário, cartões, legendas, formulário escuro, cores originais, proteção contra descarte, menu, atalhos, busca, carrossel, apresentação, referências e rolagem). Única pendência: aparência da barra inferior no modo escuro. Validate LUFF da versão 18 concluído com sucesso.
 - Causa identificada: especificidade do seletor de fundo branco no layout mobile compacto (0,3,0) superava o seletor do tema escuro (0,2,0). Correção exclusivamente CSS com seletor de tema e layout (0,4,0); fundo grafite e borda do tema, mantendo realce dourado do atalho ativo. Tema claro preservado.
-- CSS 20261213-19, JavaScript 20261213-18 preservado. Base de reversão e21eae78ed6aac0fc088c8e909b22726f31d6827. Nenhuma alteração de dados, permissões, formulários, navegação ou site público. Teste visual da barra no iPhone ainda pendente.
+- CSS 20261213-19, JavaScript 20261213-18 preservado. Base de reversão e21eae78ed6aac0fc088c8e909b22726f31d6827. Nenhuma alteração de dados, permissões, formulários, navegação ou site público. Teste visual da barra no iPhone aprovado pelo responsável em 13/12/2026. Homologação consolidada: 20/20 verificações aprovadas pelo usuário e 12/12 melhorias de interface homologadas; manter opções de reversão existentes.
 
 
 ## 2026-12-13 — Admin UX: etapa 3, tema e proteção de edição
@@ -13,7 +13,7 @@
 - Aparência Claro (padrão), Escuro e Automático (preferência do sistema) no menu. Preferência local no navegador, sem gravação no banco. Cores originais de fotografias, vídeos, logos e artes não são filtradas. URL `?theme=light` força o claro; `?polish=classic` desativa o tema e as confirmações opcionais da etapa; proteções básicas de envio permanecem.
 - Formulários centrais de cadastro/edição: indicador de alteração não salva, confirmação de descarte ao fechar por X, Cancelar, Escape ou navegar; aviso nativo de saída/recarregamento quando suportado; bloqueio de fechamento e envio duplicado durante gravação; erros mantêm os campos. Mudanças revertidas ao valor original não são consideradas pendentes. Logout/recuperação de senha limpam o formulário, sem manter credenciais ou rascunhos em armazenamento persistente.
 - Limites: não é autosave nem recuperação de rascunho após encerramento forçado do navegador; aviso nativo de saída depende do Safari/sistema. Controles inline da galeria e seleção de arquivos não fazem parte do guard central. Nenhuma alteração nos callbacks de gravação, consultas, schema, RLS, integrações ou site público.
-- Versão 20261213-18. Base de rollback ab7224e736037c70c63af81d16d46ddc143158da; reverter somente commits desta etapa. Testes simulados, sintaxe e revisão de escopo; homologação visual no iPhone pendente.
+- Versão 20261213-18. Base de rollback ab7224e736037c70c63af81d16d46ddc143158da; reverter somente commits desta etapa. Testes simulados, sintaxe e revisão de escopo aprovados; homologação visual no iPhone concluída com a correção CSS 20261213-19.
 
 
 ## 2026-12-13 — Admin UX: etapa 2, experiência do Marketing
