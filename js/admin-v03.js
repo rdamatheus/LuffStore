@@ -385,7 +385,7 @@ function uxRenderSearch(){
  host.innerHTML=entries.length?entries.map(e=>'<button type="button" class="admin-quick-result" data-ux-action="route" data-ux-value="'+esc(e.hash)+'"><strong>'+esc(e.label)+'</strong><small>'+esc(e.kind)+'</small></button>').join(''):'<p class="subtle">Nenhum resultado.</p>';
 }
 async function uxOpen(mode){
- if(!adminUXEnabled||!state.session||!state.tenant||typeof adminUXDialog.showModal!=='function')return;
+ if(!adminUXEnabled||app.hidden||!state.session||!state.tenant||typeof adminUXDialog.showModal!=='function')return;
  closeAdminMenu();
  if(adminUXDialog.open)adminUXDialog.close();
  const generation=++adminUXGeneration;adminUXMode=mode;
@@ -408,7 +408,7 @@ async function uxOpen(mode){
  }
 }
 async function uxAction(action,value){
- if(!adminUXEnabled||!state.session)return;
+ if(!adminUXEnabled||app.hidden||!state.session)return;
  if(['search','favorites','actions'].includes(action)){await uxOpen(action);return;}
  if(action==='route'){await uxGo(value);return;}
  if(action==='resume'){const entry=uxResumeEntry();if(entry)await uxGo(entry.hash);return;}
@@ -440,7 +440,7 @@ if(adminUXEnabled){
   finally{b.disabled=false;}
  });
  $('#adminQuickClose').addEventListener('click',()=>adminUXDialog.close());
- adminUXDialog.addEventListener('close',()=>{adminUXGeneration++;adminUXMode='';adminUXIndex=null;adminUXBody.replaceChildren();});
+ adminUXDialog.addEventListener('close',()=>{if(adminUXDialog.open)return;adminUXGeneration++;adminUXMode='';adminUXIndex=null;adminUXBody.replaceChildren();});
  adminUXDialog.addEventListener('input',e=>{if(e.target.id==='adminQuickQuery')uxRenderSearch();});
  adminUXDialog.addEventListener('submit',e=>{
   if(e.target.id!=='adminFavoritesForm')return;e.preventDefault();
@@ -857,6 +857,7 @@ content.addEventListener('click',async e=>{
 supabase.auth.onAuthStateChange((event,session)=>{
   if(event==='PASSWORD_RECOVERY' && session && resetForm){
     closeAdminMenu(false);
+    uxReset();
     marketingMediaUI.closeViewer();
     recoverySession=session;
     $('#resetError').textContent='';
