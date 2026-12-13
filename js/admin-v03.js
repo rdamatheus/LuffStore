@@ -174,6 +174,7 @@ async function authorize(session){
 }
 
 function showLogin(message=''){
+  closeAdminMenu(false);
   marketingMediaUI.closeViewer();
   adminScrollReset();
   state.session=null; state.member=null; state.tenant=null;
@@ -214,9 +215,78 @@ loginForm.addEventListener('submit', async e=>{
   }finally{ btn.disabled=false; btn.textContent='Entrar'; }
 });
 
-$('#logoutBtn').addEventListener('click', async()=>{ await supabase.auth.signOut(); showLogin(); });
-$$('.nav-item').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.view)));
-window.addEventListener('popstate',()=>state.session&&renderView(routeFromHash()));
+// Reuse the original navigation buttons and permission checks. Progressive mobile-only enhancement.
+const adminMenuMedia=window.matchMedia('(max-width:760px)');
+const adminMenuSidebar=$('#adminSidebar'),adminMenuToggle=$('#adminMenuToggle'),adminMenuClose=$('#adminMenuClose'),adminMenuBackdrop=$('#adminMenuBackdrop'),adminMenuMode=$('#adminMenuMode'),adminMenuMain=app.querySelector('.main');
+const adminMenuStorageKey='luff-admin-menu-mode-v1';
+function readAdminMenuMode(){
+ const requested=new URLSearchParams(location.search).get('menu');
+ if(requested==='classic'||requested==='compact')return requested;
+ try{return localStorage.getItem(adminMenuStorageKey)==='classic'?'classic':'compact';}catch{return 'compact';}
+}
+let adminMenuPreference=readAdminMenuMode(),adminMenuOpened=false;
+function adminMenuIsCompact(){return adminMenuMedia.matches&&adminMenuPreference==='compact';}
+function closeAdminMenu(restoreFocus=true){
+ const wasOpen=adminMenuOpened;
+ adminMenuOpened=false;
+ app.classList.remove('admin-menu-open');
+ document.documentElement.classList.remove('admin-menu-lock');
+ adminMenuBackdrop.hidden=true;
+ adminMenuToggle.setAttribute('aria-expanded','false');adminMenuToggle.setAttribute('aria-label','Abrir menu');
+ if(wasOpen)adminMenuMain.inert=false;
+ if(adminMenuIsCompact())adminMenuSidebar.inert=true;
+ else adminMenuSidebar.inert=false;
+ if(wasOpen&&restoreFocus&&adminMenuIsCompact()&&!app.hidden)adminMenuToggle.focus({preventScroll:true});
+}
+function syncAdminMenu(){
+ closeAdminMenu(false);
+ const mobile=adminMenuMedia.matches,compact=adminMenuIsCompact();
+ app.classList.toggle('admin-menu-compact',compact);
+ adminMenuToggle.hidden=!compact;adminMenuClose.hidden=!compact;adminMenuMode.hidden=!mobile;
+ adminMenuMode.textContent=compact?'Usar menu clássico':'Usar menu sanduíche';
+ adminMenuSidebar.inert=compact;
+}
+function openAdminMenu(){
+ if(!adminMenuIsCompact()||app.hidden||adminMenuOpened)return;
+ adminMenuOpened=true;
+ adminMenuSidebar.inert=false;adminMenuMain.inert=true;
+ adminMenuBackdrop.hidden=false;
+ app.classList.add('admin-menu-open');document.documentElement.classList.add('admin-menu-lock');
+ adminMenuToggle.setAttribute('aria-expanded','true');adminMenuToggle.setAttribute('aria-label','Fechar menu');
+ adminMenuClose.focus({preventScroll:true});
+}
+function setAdminMenuMode(mode){
+ if(mode!=='classic'&&mode!=='compact')return;
+ const offset=adminScrollOffset();
+ adminMenuPreference=mode;
+ try{localStorage.setItem(adminMenuStorageKey,mode);}catch{}
+ try{const url=new URL(location.href);url.searchParams.delete('menu');history.replaceState(history.state,'',url.pathname+url.search+url.hash);}catch{}
+ syncAdminMenu();
+ if(mode==='classic'){window.scrollTo(0,0);adminMenuMode.focus({preventScroll:true});}
+ else{adminScrollRestore(offset);adminMenuToggle.focus({preventScroll:true});}
+}
+adminMenuToggle.addEventListener('click',()=>adminMenuOpened?closeAdminMenu():openAdminMenu());
+adminMenuClose.addEventListener('click',()=>closeAdminMenu());
+adminMenuBackdrop.addEventListener('click',()=>closeAdminMenu());
+adminMenuMode.addEventListener('click',()=>setAdminMenuMode(adminMenuIsCompact()?'classic':'compact'));
+document.addEventListener('keydown',e=>{
+ if(!adminMenuOpened)return;
+ if(e.key==='Escape'){e.preventDefault();closeAdminMenu();return;}
+ if(e.key!=='Tab')return;
+ const targets=Array.from(adminMenuSidebar.querySelectorAll('button:not([disabled]),a[href]')).filter(el=>!el.hidden&&el.getClientRects().length);
+ if(!targets.length)return;
+ const first=targets[0],last=targets[targets.length-1],active=document.activeElement;
+ if(e.shiftKey&&(active===first||!adminMenuSidebar.contains(active))){e.preventDefault();last.focus({preventScroll:true});}
+ else if(!e.shiftKey&&(active===last||!adminMenuSidebar.contains(active))){e.preventDefault();first.focus({preventScroll:true});}
+});
+const onAdminMenuResize=()=>syncAdminMenu();
+if(adminMenuMedia.addEventListener)adminMenuMedia.addEventListener('change',onAdminMenuResize);
+else if(adminMenuMedia.addListener)adminMenuMedia.addListener(onAdminMenuResize);
+syncAdminMenu();
+
+$('#logoutBtn').addEventListener('click', async()=>{ closeAdminMenu(false); await supabase.auth.signOut(); showLogin(); });
+$$('.nav-item').forEach(b=>b.addEventListener('click',()=>{closeAdminMenu();navigate(b.dataset.view);}));
+window.addEventListener('popstate',()=>{closeAdminMenu();if(state.session)renderView(routeFromHash());});
 
 const adminScrollPositions=new Map();
 let adminScrollRendered=null,adminScrollPending=null,adminScrollSession='';
@@ -619,6 +689,7 @@ content.addEventListener('click',async e=>{
 
 supabase.auth.onAuthStateChange((event,session)=>{
   if(event==='PASSWORD_RECOVERY' && session && resetForm){
+    closeAdminMenu(false);
     marketingMediaUI.closeViewer();
     recoverySession=session;
     $('#resetError').textContent='';
