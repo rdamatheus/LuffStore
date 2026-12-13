@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-13 — Marketing: galeria compacta e prévia de publicação
+
+- Autorização: reorganizar visualmente referências e artes finais, sem mudanças de dados, regras, site público ou arquitetura.
+- Artes finais aparecem primeiro, como prévia interna da publicação: uma mídia por vez, na ordem já registrada, setas e contador; legenda existente junto à prévia, com cópia preservada. Fotos inteiras sem recorte, vídeos sem autoplay e com controles. A visualização ampliada e o download original permanecem os mesmos.
+- Referências, versões em produção e envio de arquivos ficam em seções nativas recolhíveis por padrão, com contadores. Classificação e ordem continuam editáveis por owner/manager, agora sob Organizar arquivo. Sem exclusões nem mudança automática de classificação.
+- URLs privadas temporárias são solicitadas apenas para a arte final ativa e referências visíveis expandidas; troca de slide pausa/libera vídeo anterior. Não expor URLs públicas. Recarregar galeria recupera legenda da própria ficha e volta à primeira arte. Sem arte final, legenda permanece em seu lugar original.
+- Versão admin 20261213-12; testes simulados e verificação de escopo antes da incorporação. Homologação visual iPhone pendente. Reversão: commits desta entrega; nenhum dado precisa ser removido.
+
+
 ## 2026-12-13 — Marketing: primeira evolução de interface
 
 - Escopo autorizado: interface Marketing/Planner. Site público, schema, RLS, autenticação, integração, catálogo e outros módulos preservados.
