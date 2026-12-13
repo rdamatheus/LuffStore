@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0b0b0c">
   <title>LUFF Admin</title>
-  <link rel="stylesheet" href="../css/admin-v03.css?v=20261213-14">
+  <link rel="stylesheet" href="../css/admin-v03.css?v=20261213-15">
 </head>
 <body>
   <section id="loginView" class="login-shell">
@@ -41,8 +41,9 @@
   </section>
 
   <div id="app" class="app-shell" hidden>
-    <aside class="sidebar">
-      <div class="sidebar-brand"><span class="brand-name">LUFF</span><span class="brand-sub">STORE</span><small>ADMIN</small></div>
+    <button id="adminMenuBackdrop" class="admin-menu-backdrop" type="button" aria-label="Fechar menu" tabindex="-1" hidden></button>
+    <aside id="adminSidebar" class="sidebar" aria-label="Menu administrativo">
+      <div class="sidebar-brand"><span class="brand-name">LUFF</span><span class="brand-sub">STORE</span><small>ADMIN</small><button type="button" id="adminMenuClose" class="admin-menu-close" aria-label="Fechar menu" hidden>×</button></div>
       <nav class="nav">
         <button data-view="dashboard" class="nav-item active">Visão geral</button>
         <span class="nav-label">Catálogo</span>
@@ -62,6 +63,7 @@
         <button data-view="team" class="nav-item">Equipe</button>
         <button data-view="logs" class="nav-item owner-only">Logs</button>
       </nav>
+      <button id="adminMenuMode" class="admin-menu-mode" type="button" hidden>Usar menu clássico</button>
       <div class="sidebar-foot">
         <span id="userRole" class="role-pill"></span>
         <button id="logoutBtn" class="btn ghost">Sair</button>
@@ -70,6 +72,7 @@
 
     <main class="main">
       <header class="topbar">
+        <button id="adminMenuToggle" class="admin-menu-toggle" type="button" aria-label="Abrir menu" aria-controls="adminSidebar" aria-expanded="false" hidden><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
         <div><span id="sectionEyebrow" class="eyebrow">LUFF Digital</span><h1 id="sectionTitle">Visão geral</h1></div>
         <div class="topbar-actions"><span id="syncBadge" class="status neutral">Velo não configurado</span><span id="userEmail" class="user-email"></span></div>
       </header>
@@ -79,6 +82,6 @@
 
   <dialog id="entityDialog" class="dialog"><form method="dialog" id="entityForm" class="dialog-card"><div class="dialog-head"><div><span class="eyebrow" id="dialogEyebrow">Cadastro</span><h2 id="dialogTitle">Novo item</h2></div><button type="button" id="dialogClose" class="icon-btn" aria-label="Fechar">×</button></div><div id="dialogFields" class="form-grid"></div><div class="dialog-actions"><button type="button" id="dialogCancel" class="btn secondary">Cancelar</button><button type="submit" class="btn primary">Salvar</button></div><p id="dialogError" class="error"></p></form></dialog>
 
-  <script type="module" src="../js/admin-v03.js?v=20261213-14"></script>
+  <script type="module" src="../js/admin-v03.js?v=20261213-15"></script>
 </body>
 </html>
