@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#0b0b0c">
   <title>LUFF Admin</title>
-  <link rel="stylesheet" href="../css/admin-v03.css?v=20261213-17">
+  <link rel="stylesheet" href="../css/admin-v03.css?v=20261213-18">
 </head>
 <body>
   <section id="loginView" class="login-shell">
@@ -64,6 +64,7 @@
         <button data-view="team" class="nav-item">Equipe</button>
         <button data-view="logs" class="nav-item owner-only">Logs</button>
       </nav>
+      <label id="adminThemeControl" class="admin-theme-control" hidden>Aparência<select id="adminThemeChoice"><option value="light">Claro</option><option value="dark">Escuro</option><option value="auto">Automático</option></select></label>
       <button id="adminMenuMode" class="admin-menu-mode" type="button" hidden>Usar menu clássico</button>
       <div class="sidebar-foot">
         <span id="userRole" class="role-pill"></span>
@@ -85,8 +86,8 @@
 
   <dialog id="adminQuickDialog" class="dialog admin-quick-dialog" aria-labelledby="adminQuickTitle"><div class="dialog-card"><div class="dialog-head"><h2 id="adminQuickTitle">Atalhos</h2><button type="button" class="icon-btn" id="adminQuickClose" aria-label="Fechar">×</button></div><div id="adminQuickBody"></div></div></dialog>
 
-  <dialog id="entityDialog" class="dialog"><form method="dialog" id="entityForm" class="dialog-card"><div class="dialog-head"><div><span class="eyebrow" id="dialogEyebrow">Cadastro</span><h2 id="dialogTitle">Novo item</h2></div><button type="button" id="dialogClose" class="icon-btn" aria-label="Fechar">×</button></div><div id="dialogFields" class="form-grid"></div><div class="dialog-actions"><button type="button" id="dialogCancel" class="btn secondary">Cancelar</button><button type="submit" class="btn primary">Salvar</button></div><p id="dialogError" class="error"></p></form></dialog>
+  <dialog id="entityDialog" class="dialog"><form method="dialog" id="entityForm" class="dialog-card"><div class="dialog-head"><div><span class="eyebrow" id="dialogEyebrow">Cadastro</span><h2 id="dialogTitle">Novo item</h2></div><button type="button" id="dialogClose" class="icon-btn" aria-label="Fechar">×</button></div><div id="dialogFields" class="form-grid"></div><p id="dialogDirtyStatus" class="admin-dirty-status" role="status" hidden>Alterações não salvas</p><div class="dialog-actions"><button type="button" id="dialogCancel" class="btn secondary">Cancelar</button><button type="submit" class="btn primary">Salvar</button></div><p id="dialogError" class="error"></p></form></dialog>
 
-  <script type="module" src="../js/admin-v03.js?v=20261213-17"></script>
+  <script type="module" src="../js/admin-v03.js?v=20261213-18"></script>
 </body>
 </html>
