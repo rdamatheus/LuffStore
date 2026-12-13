@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-13 — Admin UX: etapa 3, tema e proteção de edição
+
+- Etapa 2 (20261213-17) homologada pelo responsável; Validate LUFF concluído com sucesso. Últimas duas melhorias da autorização de 12 itens.
+- Aparência Claro (padrão), Escuro e Automático (preferência do sistema) no menu. Preferência local no navegador, sem gravação no banco. Cores originais de fotografias, vídeos, logos e artes não são filtradas. URL `?theme=light` força o claro; `?polish=classic` desativa o tema e as confirmações opcionais da etapa; proteções básicas de envio permanecem.
+- Formulários centrais de cadastro/edição: indicador de alteração não salva, confirmação de descarte ao fechar por X, Cancelar, Escape ou navegar; aviso nativo de saída/recarregamento quando suportado; bloqueio de fechamento e envio duplicado durante gravação; erros mantêm os campos. Mudanças revertidas ao valor original não são consideradas pendentes. Logout/recuperação de senha limpam o formulário, sem manter credenciais ou rascunhos em armazenamento persistente.
+- Limites: não é autosave nem recuperação de rascunho após encerramento forçado do navegador; aviso nativo de saída depende do Safari/sistema. Controles inline da galeria e seleção de arquivos não fazem parte do guard central. Nenhuma alteração nos callbacks de gravação, consultas, schema, RLS, integrações ou site público.
+- Versão 20261213-18. Base de rollback ab7224e736037c70c63af81d16d46ddc143158da; reverter somente commits desta etapa. Testes simulados, sintaxe e revisão de escopo; homologação visual no iPhone pendente.
+
+
 ## 2026-12-13 — Admin UX: etapa 2, experiência do Marketing
 
 - Etapa 1 (20261213-16) homologada pelo responsável no iPhone; Validate LUFF concluído com sucesso.
