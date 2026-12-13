@@ -133,7 +133,7 @@ function flash(msg, kind='success'){
   const el = document.createElement('div');
   el.className = `flash ${kind}`;
   el.textContent = msg;
-  if(state.view==='marketing'){el.classList.add('mk-toast');el.setAttribute('role',kind==='danger'?'alert':'status');}
+  if(content.dataset.adminWorkspace==='true'){el.classList.add('admin-toast');el.setAttribute('role',kind==='danger'?'alert':'status');}
   content.prepend(el);
   setTimeout(()=>el.remove(), 3500);
 }
@@ -175,6 +175,7 @@ async function authorize(session){
 
 function showLogin(message=''){
   marketingMediaUI.closeViewer();
+  adminScrollReset();
   state.session=null; state.member=null; state.tenant=null;
   app.hidden=true; loginView.hidden=false; loginError.textContent=message;
   authMode('login');
@@ -217,71 +218,78 @@ $('#logoutBtn').addEventListener('click', async()=>{ await supabase.auth.signOut
 $$('.nav-item').forEach(b=>b.addEventListener('click',()=>navigate(b.dataset.view)));
 window.addEventListener('popstate',()=>state.session&&renderView(routeFromHash()));
 
-const mkScrollPositions=new Map();
-let mkScrollRendered=null,mkScrollPending=null,mkScrollSession='';
-function mkScrollKey(p){return p.get('item')?'item:'+p.get('item'):p.get('campaign')?'campaign:'+p.get('campaign')+':'+(p.get('tab')||'overview'):'home';}
-
-function mkScrollTopbar(){const el=document.querySelector('.topbar');return el&&getComputedStyle(el).position==='sticky'?el.getBoundingClientRect().height:0;}
-
-function mkScrollOffset(){return Math.max(0,mkScrollTopbar()-content.getBoundingClientRect().top);}
-
-function mkScrollRestore(offset){const top=window.scrollY+content.getBoundingClientRect().top-mkScrollTopbar()+Math.max(0,Number(offset)||0);window.scrollTo(window.scrollX,Math.max(0,top));}
-
-function mkScrollRemember(key,snapshot){
- if(!key)return;
- mkScrollPositions.delete(key);mkScrollPositions.set(key,snapshot);
- if(mkScrollPositions.size>50)mkScrollPositions.delete(mkScrollPositions.keys().next().value);
+const adminScrollPositions=new Map();
+let adminScrollRendered=null,adminScrollPending=null,adminScrollSession='';
+function adminScrollKey(view,p){
+ if(view!=='marketing')return 'module:'+view;
+ return p.get('item')?'marketing:item:'+p.get('item'):p.get('campaign')?'marketing:campaign:'+p.get('campaign')+':'+(p.get('tab')||'overview'):'marketing:home';
 }
-
-function mkScrollBegin(){
- const session=String(state.tenant?.id||'')+':'+String(state.session?.user?.id||'');
- if(session!==mkScrollSession||state.view!=='marketing'){mkScrollPositions.clear();mkScrollRendered=null;mkScrollSession=session;}
- const key=mkScrollKey(marketingParams());
- if(state.view==='marketing'&&mkScrollRendered&&!mkScrollPending){
-   mkScrollRemember(mkScrollRendered,{offset:mkScrollOffset(),media:marketingMediaUI.captureView()});
- }
- const saved=mkScrollPositions.get(key)||{offset:0,media:null};
- const request={key,saved,session,hash:location.hash};
- mkScrollPending=request;
- content.dataset.mkWorkspace='true';
- // Keep the document height stable during asynchronous loads, instead of replacing
- // the entire Marketing screen with a short loading placeholder.
+function adminScrollTopbar(){const el=document.querySelector('.topbar');return el&&getComputedStyle(el).position==='sticky'?el.getBoundingClientRect().height:0;}
+function adminScrollOffset(){return Math.max(0,adminScrollTopbar()-content.getBoundingClientRect().top);}
+function adminScrollRestore(offset){
+ const top=window.scrollY+content.getBoundingClientRect().top-adminScrollTopbar()+Math.max(0,Number(offset)||0);
+ window.scrollTo(window.scrollX,Math.max(0,top));
+}
+function adminScrollRemember(key,snapshot){
+ if(!key)return;
+ adminScrollPositions.delete(key);adminScrollPositions.set(key,snapshot);
+ if(adminScrollPositions.size>80)adminScrollPositions.delete(adminScrollPositions.keys().next().value);
+}
+function adminScrollCapture(){
+ return {offset:adminScrollOffset(),media:adminScrollRendered?.startsWith('marketing:')?marketingMediaUI.captureView():null,
+   filters:Array.from(content.querySelectorAll('[data-filter-input]'),el=>el.value),
+   tables:Array.from(content.querySelectorAll('.table-wrap'),el=>el.scrollLeft)};
+}
+function adminScrollRestoreControls(saved){
+ content.querySelectorAll('[data-filter-input]').forEach((input,i)=>{
+   if(typeof saved.filters?.[i]==='string'){input.value=saved.filters[i];input.dispatchEvent(new Event('input',{bubbles:true}));}
+ });
+ content.querySelectorAll('.table-wrap').forEach((el,i)=>{if(Number.isFinite(saved.tables?.[i]))el.scrollLeft=saved.tables[i];});
+}
+function adminScrollSessionKey(){return String(state.tenant?.id||'')+':'+String(state.session?.user?.id||'');}
+function adminScrollReset(){
+ adminScrollPending=null;adminScrollRendered=null;adminScrollPositions.clear();adminScrollSession='';
+ delete content.dataset.adminWorkspace;content.style.minHeight='';content.inert=false;content.removeAttribute('aria-busy');
+}
+function adminScrollBegin(view){
+ const session=adminScrollSessionKey();
+ if(session!==adminScrollSession){adminScrollReset();adminScrollSession=session;}
+ const key=adminScrollKey(view,view==='marketing'?marketingParams():null);
+ if(adminScrollRendered&&!adminScrollPending)adminScrollRemember(adminScrollRendered,adminScrollCapture());
+ const saved=adminScrollPositions.get(key)||{offset:0,media:null,filters:[],tables:[]};
+ const request={key,view,saved,session,hash:location.hash,hadRendered:!!adminScrollRendered};
+ adminScrollPending=request;
+ content.dataset.adminWorkspace='true';
+ // Preserve document height and prevent actions against stale markup while loading.
  content.style.minHeight=Math.max(content.offsetHeight,window.innerHeight)+'px';
  content.setAttribute('aria-busy','true');content.inert=true;
  return request;
 }
-
-function mkScrollCurrent(request){return mkScrollPending===request&&state.view==='marketing'&&location.hash===request.hash&&request.session===String(state.tenant?.id||'')+':'+String(state.session?.user?.id||'');}
-
-function mkScrollFinish(request){
- if(!mkScrollCurrent(request))return;
- mkScrollRendered=request.key;mkScrollPending=null;
- content.style.minHeight='';content.inert=false;content.removeAttribute('aria-busy');
- mkScrollRestore(request.saved.offset);
+function adminScrollCurrent(request){
+ return !!request&&adminScrollPending===request&&state.view===request.view&&location.hash===request.hash&&request.session===adminScrollSessionKey()&&!!state.session&&!!state.tenant;
 }
-
-function mkScrollLeave(){
- if(content.dataset.mkWorkspace!=='true')return;
- mkScrollPending=null;mkScrollRendered=null;mkScrollPositions.clear();mkScrollSession='';
- delete content.dataset.mkWorkspace;content.style.minHeight='';content.inert=false;content.removeAttribute('aria-busy');
+function adminScrollFinish(request){
+ if(!adminScrollCurrent(request))return;
+ adminScrollRendered=request.key;adminScrollPending=null;
+ adminScrollRestoreControls(request.saved);
+ content.style.minHeight='';content.inert=false;content.removeAttribute('aria-busy');
+ adminScrollRestore(request.saved.offset);
 }
 
 async function renderView(view){
-  if(view==='logs'&&!isOwner()) view='dashboard';
-  const marketing=view==='marketing';
-  const request=marketing?mkScrollBegin():null;
-  if(!marketing)mkScrollLeave();
-  marketingMediaUI.closeViewer();
-  const previous=state.view;state.view=view;
-  $$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
-  const [eyebrow,title]=viewMeta[view]||['LUFF Digital','Painel'];
-  $('#sectionEyebrow').textContent=eyebrow; $('#sectionTitle').textContent=title;
-  if(!marketing||previous!=='marketing')loading();
-  try{
-    const renderers={dashboard:renderDashboard,taxonomy:renderTaxonomy,products:renderProducts,brands:renderBrands,attributes:renderAttributes,collections:renderCollections,looks:renderLooks,site:renderSite,marketing:renderMarketing,clients:renderClients,indicators:renderIndicators,integrations:renderIntegrations,team:renderTeam,logs:renderLogs};
-    if(marketing)await renderMarketing(request);else await renderers[view]();
-  }catch(error){if(!marketing||mkScrollCurrent(request)){content.innerHTML='<div class="empty">Não foi possível carregar esta área.</div>';showError(error);}}
-  finally{if(marketing)mkScrollFinish(request);}
+ if(view==='logs'&&!isOwner())view='dashboard';
+ const request=adminScrollBegin(view);
+ marketingMediaUI.closeViewer();
+ state.view=view;
+ $$('.nav-item').forEach(b=>b.classList.toggle('active',b.dataset.view===view));
+ const [eyebrow,title]=viewMeta[view]||['LUFF Digital','Painel'];
+ $('#sectionEyebrow').textContent=eyebrow;$('#sectionTitle').textContent=title;
+ if(!request.hadRendered)loading();
+ try{
+  const renderers={dashboard:renderDashboard,taxonomy:renderTaxonomy,products:renderProducts,brands:renderBrands,attributes:renderAttributes,collections:renderCollections,looks:renderLooks,site:renderSite,marketing:renderMarketing,clients:renderClients,indicators:renderIndicators,integrations:renderIntegrations,team:renderTeam,logs:renderLogs};
+  await renderers[view](request);
+ }catch(error){if(adminScrollCurrent(request)){content.innerHTML='<div class="empty">Não foi possível carregar esta área.</div>';showError(error);}}
+ finally{adminScrollFinish(request);}
 }
 
 async function refreshIntegrationBadge(){
@@ -294,9 +302,11 @@ async function refreshIntegrationBadge(){
 async function count(table, fn=q=>q){ let q=supabase.from(table).select('id',{count:'exact',head:true}).eq('tenant_id',state.tenant.id); q=fn(q); const {count,error}=await q; if(error)throw error; return count||0; }
 function metric(label,value,small){return `<div class="metric"><span>${esc(label)}</span><strong>${typeof value==='number'?value.toLocaleString('pt-BR'):esc(value)}</strong><small>${esc(small)}</small></div>`;}
 
-async function renderDashboard(){
+async function renderDashboard(request){
   const [products,categories,collections,looks,campaigns,clients,banners,published]=await Promise.all([count('products'),count('catalog_categories'),count('collections'),count('looks'),count('marketing_campaigns'),count('customers'),count('site_banners'),count('products',q=>q.eq('published',true))]);
+  if(!adminScrollCurrent(request))return;
   const {data:sales}=await supabase.from('sales_daily').select('*').eq('tenant_id',state.tenant.id).order('sale_date',{ascending:false}).limit(1);
+  if(!adminScrollCurrent(request))return;
   const latest=sales?.[0];
   content.innerHTML=`<section class="hero-card"><div><span class="eyebrow">LUFF Store</span><h2>Operação digital</h2><p>Catálogo, site, marketing, clientes, equipe e integração em uma única operação.</p></div><span class="badge gold">v0.3 · Operacional</span></section>
   <div class="metric-grid">${metric('Produtos',products,`${published} publicados`)}${metric('Categorias',categories,'Taxonomia LUFF')}${metric('Clientes',clients,'CRM interno')}${metric('Campanhas',campaigns,'Marketing')}</div>
@@ -304,29 +314,29 @@ async function renderDashboard(){
   <section class="panel"><div class="panel-head"><div><h2>Indicador mais recente</h2><p>Será alimentado pelo Velo.</p></div></div>${latest?`<div class="mini-list"><div class="mini-item"><span>Data</span><strong>${dateBR(latest.sale_date)}</strong></div><div class="mini-item"><span>Venda líquida</span><strong>${money(latest.net_sales)}</strong></div><div class="mini-item"><span>Pedidos</span><strong>${latest.orders_count}</strong></div></div>`:'<div class="empty compact">Sem dados de vendas ainda. A estrutura já está pronta para a sincronização do Velo.</div>'}</section></div>`;
 }
 
-async function loadTaxonomy(){
-  const [{data:f,error:fe},{data:c,error:ce}]=await Promise.all([supabase.from('catalog_families').select('*').eq('tenant_id',state.tenant.id).order('sort_order'),supabase.from('catalog_categories').select('*').eq('tenant_id',state.tenant.id).order('sort_order')]); if(fe)throw fe;if(ce)throw ce;state.families=f||[];state.categories=c||[];
+async function loadTaxonomy(request){
+  const [{data:f,error:fe},{data:c,error:ce}]=await Promise.all([supabase.from('catalog_families').select('*').eq('tenant_id',state.tenant.id).order('sort_order'),supabase.from('catalog_categories').select('*').eq('tenant_id',state.tenant.id).order('sort_order')]); if(!adminScrollCurrent(request))return;if(fe)throw fe;if(ce)throw ce;state.families=f||[];state.categories=c||[];
 }
 function categoryTreeRow(c){ const kids=state.categories.filter(x=>x.parent_id===c.id); return `<div class="tree-row"><div class="tree-name"><strong>${esc(c.name)}</strong><div class="subtle">/${esc(c.slug)}</div></div><span class="subtle">${c.show_on_site?'No site':'Interna'}</span>${canManage()?`<button class="btn small secondary" data-action="edit-category" data-id="${c.id}">Editar</button>`:''}</div>${kids.map(k=>`<div class="tree-row child"><div class="tree-name">${esc(k.name)}<div class="subtle">/${esc(k.slug)}</div></div><span class="subtle">Subcategoria</span>${canManage()?`<button class="btn small secondary" data-action="edit-category" data-id="${k.id}">Editar</button>`:''}</div>`).join('')}`; }
-async function renderTaxonomy(){ await loadTaxonomy(); const actions=canManage()?'<button class="btn primary" data-action="new-category">Nova categoria</button><button class="btn secondary" data-action="new-family">Nova família</button>':''; content.innerHTML=`<section class="panel"><div class="panel-head"><div><h2>Central de taxonomia</h2><p>Família → Categoria → Subcategoria.</p></div><div class="toolbar">${actions}</div></div><div class="tree">${state.families.map(f=>{const top=state.categories.filter(c=>c.family_id===f.id&&!c.parent_id);return `<div class="tree-family"><div class="tree-family-head"><div><strong>${esc(f.name)}</strong> <span class="badge ${f.is_active?'green':''}">${f.is_active?'Ativa':'Inativa'}</span><div class="subtle">${top.length} categorias principais</div></div>${canManage()?`<button class="btn small secondary" data-action="edit-family" data-id="${f.id}">Editar</button>`:''}</div><div class="tree-rows">${top.map(categoryTreeRow).join('')||'<div class="empty compact">Sem categorias.</div>'}</div></div>`}).join('')}</div></section>`; }
+async function renderTaxonomy(request){ await loadTaxonomy(request);if(!adminScrollCurrent(request))return; const actions=canManage()?'<button class="btn primary" data-action="new-category">Nova categoria</button><button class="btn secondary" data-action="new-family">Nova família</button>':''; content.innerHTML=`<section class="panel"><div class="panel-head"><div><h2>Central de taxonomia</h2><p>Família → Categoria → Subcategoria.</p></div><div class="toolbar">${actions}</div></div><div class="tree">${state.families.map(f=>{const top=state.categories.filter(c=>c.family_id===f.id&&!c.parent_id);return `<div class="tree-family"><div class="tree-family-head"><div><strong>${esc(f.name)}</strong> <span class="badge ${f.is_active?'green':''}">${f.is_active?'Ativa':'Inativa'}</span><div class="subtle">${top.length} categorias principais</div></div>${canManage()?`<button class="btn small secondary" data-action="edit-family" data-id="${f.id}">Editar</button>`:''}</div><div class="tree-rows">${top.map(categoryTreeRow).join('')||'<div class="empty compact">Sem categorias.</div>'}</div></div>`}).join('')}</div></section>`; }
 
-async function renderProducts(){
-  const [{data:p,error},{data:c},{data:b}]=await Promise.all([supabase.from('products').select('*').eq('tenant_id',state.tenant.id).order('updated_at',{ascending:false}).limit(500),supabase.from('catalog_categories').select('id,name').eq('tenant_id',state.tenant.id),supabase.from('brands').select('id,name').eq('tenant_id',state.tenant.id)]); if(error)throw error; state.products=p||[]; state.categories=c||[]; state.brands=b||[];
+async function renderProducts(request){
+  const [{data:p,error},{data:c},{data:b}]=await Promise.all([supabase.from('products').select('*').eq('tenant_id',state.tenant.id).order('updated_at',{ascending:false}).limit(500),supabase.from('catalog_categories').select('id,name').eq('tenant_id',state.tenant.id),supabase.from('brands').select('id,name').eq('tenant_id',state.tenant.id)]); if(!adminScrollCurrent(request))return;if(error)throw error; state.products=p||[]; state.categories=c||[]; state.brands=b||[];
   const cm=Object.fromEntries(state.categories.map(x=>[x.id,x.name])), bm=Object.fromEntries(state.brands.map(x=>[x.id,x.name]));
   const rows=state.products.map(x=>`<tr data-filter-row="${esc(`${x.name} ${x.commercial_name||''} ${x.sku_base||''}`.toLowerCase())}"><td><strong>${esc(x.commercial_name||x.name)}</strong><div class="subtle">${esc(x.sku_base||x.external_reference||'Sem SKU')}</div></td><td>${esc(cm[x.category_id]||'—')}</td><td>${esc(bm[x.brand_id]||'—')}</td><td>${money(x.price)}</td><td><span class="badge ${x.published?'green':''}">${x.published?'Publicado':statusLabels[x.status]||x.status}</span></td><td>${canManage()?`<button class="btn small secondary" data-action="edit-product" data-id="${x.id}">Editar digital</button>`:''}</td></tr>`).join('');
   content.innerHTML=`<div class="callout"><strong>Regra:</strong> preço, estoque, SKU e variações serão sincronizados pelo Velo. O painel edita somente a camada digital e editorial.</div><section class="panel"><div class="panel-head"><div><h2>Produtos</h2><p>Catálogo canônico da LUFF.</p></div><input class="search" data-filter-input placeholder="Buscar produto…"></div>${rows?`<div class="table-wrap"><table><thead><tr><th>Produto</th><th>Categoria</th><th>Marca</th><th>Preço</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty">Nenhum produto sincronizado ainda. A tela ficará ativa automaticamente quando o Velo for conectado.</div>'}</section>`;
 }
 
-async function renderBrands(){ const {data,error}=await supabase.from('brands').select('*').eq('tenant_id',state.tenant.id).order('name');if(error)throw error;state.brands=data||[];const rows=state.brands.map(x=>`<tr><td><strong>${esc(x.name)}</strong><div class="subtle">/${esc(x.slug)}</div></td><td>${x.is_active?'Ativa':'Inativa'}</td><td>${canManage()?`<button class="btn small secondary" data-action="edit-brand" data-id="${x.id}">Editar</button>`:''}</td></tr>`).join('');content.innerHTML=`<section class="panel"><div class="panel-head"><div><h2>Marcas</h2><p>Marcas permanecem separadas da taxonomia.</p></div>${canManage()?'<button class="btn primary" data-action="new-brand">Nova marca</button>':''}</div>${rows?`<div class="table-wrap"><table><thead><tr><th>Marca</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty">Nenhuma marca cadastrada.</div>'}</section>`; }
+async function renderBrands(request){ const {data,error}=await supabase.from('brands').select('*').eq('tenant_id',state.tenant.id).order('name');if(!adminScrollCurrent(request))return;if(error)throw error;state.brands=data||[];const rows=state.brands.map(x=>`<tr><td><strong>${esc(x.name)}</strong><div class="subtle">/${esc(x.slug)}</div></td><td>${x.is_active?'Ativa':'Inativa'}</td><td>${canManage()?`<button class="btn small secondary" data-action="edit-brand" data-id="${x.id}">Editar</button>`:''}</td></tr>`).join('');content.innerHTML=`<section class="panel"><div class="panel-head"><div><h2>Marcas</h2><p>Marcas permanecem separadas da taxonomia.</p></div>${canManage()?'<button class="btn primary" data-action="new-brand">Nova marca</button>':''}</div>${rows?`<div class="table-wrap"><table><thead><tr><th>Marca</th><th>Status</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty">Nenhuma marca cadastrada.</div>'}</section>`; }
 
-async function renderAttributes(){ const [{data:a,error},{data:v}]=await Promise.all([supabase.from('attributes').select('*').eq('tenant_id',state.tenant.id).order('sort_order'),supabase.from('attribute_values').select('*').eq('tenant_id',state.tenant.id).order('sort_order')]);if(error)throw error;state.attributes=a||[];state.attributeValues=v||[];content.innerHTML=`<section class="panel"><div class="panel-head"><div><h2>Atributos de moda</h2><p>Cor, tamanho, modelagem, material e ocasião.</p></div></div><div class="planned-grid">${state.attributes.map(x=>{const vals=state.attributeValues.filter(v=>v.attribute_id===x.id);return `<div class="planned-card"><span class="kicker">${x.is_variant?'Variação':'Editorial'}</span><h3>${esc(x.name)}</h3><p>${vals.slice(0,12).map(v=>esc(v.label)).join(' · ')||'Sem valores'}</p></div>`}).join('')}</div></section>`; }
+async function renderAttributes(request){ const [{data:a,error},{data:v}]=await Promise.all([supabase.from('attributes').select('*').eq('tenant_id',state.tenant.id).order('sort_order'),supabase.from('attribute_values').select('*').eq('tenant_id',state.tenant.id).order('sort_order')]);if(!adminScrollCurrent(request))return;if(error)throw error;state.attributes=a||[];state.attributeValues=v||[];content.innerHTML=`<section class="panel"><div class="panel-head"><div><h2>Atributos de moda</h2><p>Cor, tamanho, modelagem, material e ocasião.</p></div></div><div class="planned-grid">${state.attributes.map(x=>{const vals=state.attributeValues.filter(v=>v.attribute_id===x.id);return `<div class="planned-card"><span class="kicker">${x.is_variant?'Variação':'Editorial'}</span><h3>${esc(x.name)}</h3><p>${vals.slice(0,12).map(v=>esc(v.label)).join(' · ')||'Sem valores'}</p></div>`}).join('')}</div></section>`; }
 
-async function renderCollections(){ const {data,error}=await supabase.from('collections').select('*').eq('tenant_id',state.tenant.id).order('updated_at',{ascending:false});if(error)throw error;state.collections=data||[];const rows=state.collections.map(x=>`<tr><td><strong>${esc(x.name)}</strong><div class="subtle">/${esc(x.slug)}</div></td><td>${statusLabels[x.status]||x.status}</td><td>${x.show_on_site?'Sim':'Não'}</td><td>${canManage()?`<div class="row-actions"><button class="btn small secondary" data-action="edit-collection" data-id="${x.id}">Editar</button><button class="btn small secondary" data-action="collection-items" data-id="${x.id}">Produtos</button></div>`:''}</td></tr>`).join('');content.innerHTML=`<section class="panel"><div class="panel-head"><div><h2>Coleções</h2><p>Curadorias independentes das categorias.</p></div>${canManage()?'<button class="btn primary" data-action="new-collection">Nova coleção</button>':''}</div>${rows?`<div class="table-wrap"><table><thead><tr><th>Coleção</th><th>Status</th><th>No site</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty">Nenhuma coleção cadastrada.</div>'}</section>`; }
+async function renderCollections(request){ const {data,error}=await supabase.from('collections').select('*').eq('tenant_id',state.tenant.id).order('updated_at',{ascending:false});if(!adminScrollCurrent(request))return;if(error)throw error;state.collections=data||[];const rows=state.collections.map(x=>`<tr><td><strong>${esc(x.name)}</strong><div class="subtle">/${esc(x.slug)}</div></td><td>${statusLabels[x.status]||x.status}</td><td>${x.show_on_site?'Sim':'Não'}</td><td>${canManage()?`<div class="row-actions"><button class="btn small secondary" data-action="edit-collection" data-id="${x.id}">Editar</button><button class="btn small secondary" data-action="collection-items" data-id="${x.id}">Produtos</button></div>`:''}</td></tr>`).join('');content.innerHTML=`<section class="panel"><div class="panel-head"><div><h2>Coleções</h2><p>Curadorias independentes das categorias.</p></div>${canManage()?'<button class="btn primary" data-action="new-collection">Nova coleção</button>':''}</div>${rows?`<div class="table-wrap"><table><thead><tr><th>Coleção</th><th>Status</th><th>No site</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty">Nenhuma coleção cadastrada.</div>'}</section>`; }
 
-async function renderLooks(){ const {data,error}=await supabase.from('looks').select('*').eq('tenant_id',state.tenant.id).order('updated_at',{ascending:false});if(error)throw error;state.looks=data||[];const rows=state.looks.map(x=>`<tr><td><strong>${esc(x.name)}</strong><div class="subtle">${esc(x.occasion||'Sem ocasião')}</div></td><td>${statusLabels[x.status]||x.status}</td><td>${x.published?'Sim':'Não'}</td><td>${canManage()?`<div class="row-actions"><button class="btn small secondary" data-action="edit-look" data-id="${x.id}">Editar</button><button class="btn small secondary" data-action="look-items" data-id="${x.id}">Produtos</button></div>`:''}</td></tr>`).join('');content.innerHTML=`<section class="panel"><div class="panel-head"><div><h2>Looks</h2><p>Combinações comerciais reutilizáveis no site e atendimento.</p></div>${canManage()?'<button class="btn primary" data-action="new-look">Novo look</button>':''}</div>${rows?`<div class="table-wrap"><table><thead><tr><th>Look</th><th>Status</th><th>Publicado</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty">Nenhum look cadastrado.</div>'}</section>`; }
+async function renderLooks(request){ const {data,error}=await supabase.from('looks').select('*').eq('tenant_id',state.tenant.id).order('updated_at',{ascending:false});if(!adminScrollCurrent(request))return;if(error)throw error;state.looks=data||[];const rows=state.looks.map(x=>`<tr><td><strong>${esc(x.name)}</strong><div class="subtle">${esc(x.occasion||'Sem ocasião')}</div></td><td>${statusLabels[x.status]||x.status}</td><td>${x.published?'Sim':'Não'}</td><td>${canManage()?`<div class="row-actions"><button class="btn small secondary" data-action="edit-look" data-id="${x.id}">Editar</button><button class="btn small secondary" data-action="look-items" data-id="${x.id}">Produtos</button></div>`:''}</td></tr>`).join('');content.innerHTML=`<section class="panel"><div class="panel-head"><div><h2>Looks</h2><p>Combinações comerciais reutilizáveis no site e atendimento.</p></div>${canManage()?'<button class="btn primary" data-action="new-look">Novo look</button>':''}</div>${rows?`<div class="table-wrap"><table><thead><tr><th>Look</th><th>Status</th><th>Publicado</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty">Nenhum look cadastrado.</div>'}</section>`; }
 
-async function renderSite(){
-  const [{data:settings,error},{data:banners},{data:sections}]=await Promise.all([supabase.from('site_settings').select('*').eq('tenant_id',state.tenant.id).maybeSingle(),supabase.from('site_banners').select('*').eq('tenant_id',state.tenant.id).order('sort_order'),supabase.from('site_sections').select('*').eq('tenant_id',state.tenant.id).order('sort_order')]);if(error)throw error;
+async function renderSite(request){
+  const [{data:settings,error},{data:banners},{data:sections}]=await Promise.all([supabase.from('site_settings').select('*').eq('tenant_id',state.tenant.id).maybeSingle(),supabase.from('site_banners').select('*').eq('tenant_id',state.tenant.id).order('sort_order'),supabase.from('site_sections').select('*').eq('tenant_id',state.tenant.id).order('sort_order')]);if(!adminScrollCurrent(request))return;if(error)throw error;
   content.innerHTML=`<div class="split"><section class="panel"><div class="panel-head"><div><h2>Configurações do site</h2><p>Identidade, contato e SEO.</p></div>${canManage()?'<button class="btn primary" data-action="edit-site-settings">Editar</button>':''}</div><div class="mini-list"><div class="mini-item"><span>Marca</span><strong>${esc(settings?.brand_name||'LUFF Store')}</strong></div><div class="mini-item"><span>Slogan</span><strong>${esc(settings?.slogan||'—')}</strong></div><div class="mini-item"><span>WhatsApp</span><strong>${esc(settings?.whatsapp||'—')}</strong></div><div class="mini-item"><span>Instagram</span><strong>${esc(settings?.instagram||'—')}</strong></div><div class="mini-item"><span>Publicação</span><span class="badge ${settings?.is_published?'green':''}">${settings?.is_published?'Publicada':'Rascunho'}</span></div></div></section>
   <section class="panel"><div class="panel-head"><div><h2>Seções da Home</h2><p>Ordem editorial.</p></div></div><div class="mini-list">${(sections||[]).map(s=>`<div class="mini-item"><span>${esc(s.title)}</span><span class="badge ${s.is_active?'green':''}">${s.is_active?'Ativa':'Inativa'}</span></div>`).join('')}</div></section></div>
   <section class="panel"><div class="panel-head"><div><h2>Banners</h2><p>Campanhas e destaques visuais da Home.</p></div>${canManage()?'<button class="btn primary" data-action="new-banner">Novo banner</button>':''}</div>${(banners||[]).length?`<div class="table-wrap"><table><thead><tr><th>Título</th><th>CTA</th><th>Ordem</th><th>Status</th><th></th></tr></thead><tbody>${banners.map(b=>`<tr><td><strong>${esc(b.title)}</strong><div class="subtle">${esc(b.subtitle||'')}</div></td><td>${esc(b.cta_label||'—')}</td><td>${b.sort_order}</td><td>${b.is_active?'Ativo':'Inativo'}</td><td>${canManage()?`<button class="btn small secondary" data-action="edit-banner" data-id="${b.id}">Editar</button>`:''}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Nenhum banner cadastrado.</div>'}</section>`;
@@ -487,7 +497,7 @@ function marketingPlanner(c,items,params){
 async function renderMarketing(request){
   const tenant=state.tenant.id,hash=location.hash;
   const [campaignResult,itemResult]=await Promise.all([supabase.from('marketing_campaigns').select('*').eq('tenant_id',tenant).order('updated_at',{ascending:false}),supabase.from('marketing_content').select('*').eq('tenant_id',tenant).order('scheduled_at',{ascending:true,nullsFirst:false})]);
-  if(!mkScrollCurrent(request)||state.tenant?.id!==tenant||location.hash!==hash)return;
+  if(!adminScrollCurrent(request)||state.tenant?.id!==tenant||location.hash!==hash)return;
   if(campaignResult.error)throw campaignResult.error;
   if(itemResult.error)throw itemResult.error;
   const campaigns=campaignResult.data||[],items=itemResult.data||[],params=marketingParams();
@@ -508,22 +518,22 @@ async function renderMarketing(request){
   content.insertAdjacentHTML('beforeend',`<section class="panel mk-section"><div class="panel-head"><div><h2>Identidade Visual</h2><p>Fonte oficial para criação de marketing LUFF.</p></div></div><div class="mk-media-grid"><article class="mk-media-card"><img src="../assets/brand/luff-logo.webp" alt="Logotipo LUFF" style="max-width:220px;background:#fff"><a href="../assets/brand/luff-original.png" download>Baixar logo original PNG</a><a href="../assets/brand/luff-horizontal.svg" download>Baixar versão horizontal SVG</a></article></div><p><strong>Direção visual:</strong> preto, dourado, branco e grafite; títulos editoriais, tipografia de apoio limpa e fotografia real.</p><p>Antes de criar qualquer peça, consulte esta central. Preserve proporções e cores da marca. Não invente logotipos, preços ou disponibilidade.</p><p class="subtle">Acervo complementar do Drive: importação privada ainda pendente. Arquivos CorelDRAW fora do escopo.</p><div class="mk-brand-guide"><h3>Chão de Giz</h3><div class="mk-swatches" aria-label="Paleta aproximada de referência">${['#FBF8F4','#F0E5DA','#D9C5B2','#6B5042','#392A24'].map(c=>`<span style="background:${c}" title="${c}"></span>`).join('')}</div><p>Moda feminina · luz natural · marfim e café · traços finos. Paleta estimada da auditoria; não substitui manual oficial.</p><p class="subtle">Arquivo oficial da logo ainda não disponível nesta central. Consultar dossiê na campanha de transição.</p>${campaigns.filter(c=>/transi[cç][aã]o/i.test(c.name)).map(c=>marketingButton('open-planner',c.id,'Consultar campanha de transição')).join('')}</div></section>`);
   content.insertAdjacentHTML('afterbegin',mkAgenda(items,names));
 }
-async function renderClients(){ const {data,error}=await supabase.from('customers').select('*').eq('tenant_id',state.tenant.id).order('updated_at',{ascending:false}).limit(500);if(error)throw error;const rows=(data||[]).map(c=>`<tr data-filter-row="${esc(`${c.name} ${c.phone||''} ${c.email||''}`.toLowerCase())}"><td><strong>${esc(c.name)}</strong><div class="subtle">${esc(c.phone||c.email||'Sem contato')}</div></td><td>${esc(c.clothing_size||'—')}</td><td>${esc(c.pants_size||'—')}</td><td>${esc(c.shoe_size||'—')}</td><td>${c.marketing_consent?'Sim':'Não'}</td><td>${canManage()?`<button class="btn small secondary" data-action="edit-client" data-id="${c.id}">Editar</button>`:''}</td></tr>`).join('');content.innerHTML=`<section class="panel"><div class="panel-head"><div><h2>Clientes</h2><p>CRM, tamanhos e preferências.</p></div><div class="toolbar"><input class="search" data-filter-input placeholder="Buscar cliente…">${canManage()?'<button class="btn primary" data-action="new-client">Novo cliente</button>':''}</div></div>${rows?`<div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Roupa</th><th>Calça</th><th>Calçado</th><th>Marketing</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty">Nenhum cliente cadastrado. Quando o Velo for integrado, o CRM poderá ser sincronizado.</div>'}</section>`; }
+async function renderClients(request){ const {data,error}=await supabase.from('customers').select('*').eq('tenant_id',state.tenant.id).order('updated_at',{ascending:false}).limit(500);if(!adminScrollCurrent(request))return;if(error)throw error;const rows=(data||[]).map(c=>`<tr data-filter-row="${esc(`${c.name} ${c.phone||''} ${c.email||''}`.toLowerCase())}"><td><strong>${esc(c.name)}</strong><div class="subtle">${esc(c.phone||c.email||'Sem contato')}</div></td><td>${esc(c.clothing_size||'—')}</td><td>${esc(c.pants_size||'—')}</td><td>${esc(c.shoe_size||'—')}</td><td>${c.marketing_consent?'Sim':'Não'}</td><td>${canManage()?`<button class="btn small secondary" data-action="edit-client" data-id="${c.id}">Editar</button>`:''}</td></tr>`).join('');content.innerHTML=`<section class="panel"><div class="panel-head"><div><h2>Clientes</h2><p>CRM, tamanhos e preferências.</p></div><div class="toolbar"><input class="search" data-filter-input placeholder="Buscar cliente…">${canManage()?'<button class="btn primary" data-action="new-client">Novo cliente</button>':''}</div></div>${rows?`<div class="table-wrap"><table><thead><tr><th>Cliente</th><th>Roupa</th><th>Calça</th><th>Calçado</th><th>Marketing</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty">Nenhum cliente cadastrado. Quando o Velo for integrado, o CRM poderá ser sincronizado.</div>'}</section>`; }
 
-async function renderIndicators(){ const {data,error}=await supabase.from('sales_daily').select('*').eq('tenant_id',state.tenant.id).order('sale_date',{ascending:false}).limit(90);if(error)throw error;const rows=data||[];const total=rows.reduce((a,x)=>a+Number(x.net_sales||0),0), orders=rows.reduce((a,x)=>a+Number(x.orders_count||0),0), items=rows.reduce((a,x)=>a+Number(x.items_count||0),0);const ticket=orders?total/orders:0, ipp=orders?items/orders:0;content.innerHTML=`<div class="metric-grid">${metric('Venda líquida',money(total),'Período carregado')}${metric('Pedidos',orders,'Período carregado')}${metric('Ticket médio',money(ticket),'Venda líquida ÷ pedidos')}${metric('Itens por pedido',ipp.toFixed(2).replace('.',','),'Peças por atendimento')}</div><section class="panel"><div class="panel-head"><div><h2>Histórico diário</h2><p>Fonte prevista: Velo.</p></div></div>${rows.length?`<div class="table-wrap"><table><thead><tr><th>Data</th><th>Venda líquida</th><th>Pedidos</th><th>Itens</th><th>Clientes</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${dateBR(x.sale_date)}</td><td>${money(x.net_sales)}</td><td>${x.orders_count}</td><td>${x.items_count}</td><td>${x.customers_count}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Ainda não existem dados de venda. O módulo está pronto para receber os indicadores quando o Velo for homologado.</div>'}</section>`; }
+async function renderIndicators(request){ const {data,error}=await supabase.from('sales_daily').select('*').eq('tenant_id',state.tenant.id).order('sale_date',{ascending:false}).limit(90);if(!adminScrollCurrent(request))return;if(error)throw error;const rows=data||[];const total=rows.reduce((a,x)=>a+Number(x.net_sales||0),0), orders=rows.reduce((a,x)=>a+Number(x.orders_count||0),0), items=rows.reduce((a,x)=>a+Number(x.items_count||0),0);const ticket=orders?total/orders:0, ipp=orders?items/orders:0;content.innerHTML=`<div class="metric-grid">${metric('Venda líquida',money(total),'Período carregado')}${metric('Pedidos',orders,'Período carregado')}${metric('Ticket médio',money(ticket),'Venda líquida ÷ pedidos')}${metric('Itens por pedido',ipp.toFixed(2).replace('.',','),'Peças por atendimento')}</div><section class="panel"><div class="panel-head"><div><h2>Histórico diário</h2><p>Fonte prevista: Velo.</p></div></div>${rows.length?`<div class="table-wrap"><table><thead><tr><th>Data</th><th>Venda líquida</th><th>Pedidos</th><th>Itens</th><th>Clientes</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${dateBR(x.sale_date)}</td><td>${money(x.net_sales)}</td><td>${x.orders_count}</td><td>${x.items_count}</td><td>${x.customers_count}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Ainda não existem dados de venda. O módulo está pronto para receber os indicadores quando o Velo for homologado.</div>'}</section>`; }
 
-async function renderIntegrations(){ const {data,error}=await supabase.from('integration_connections').select('*').eq('tenant_id',state.tenant.id).order('provider');if(error)throw error;content.innerHTML=`<section class="panel"><div class="panel-head"><div><h2>Integrações</h2><p>Conectores externos isolados do catálogo canônico.</p></div></div>${(data||[]).map(i=>`<div class="planned-card"><span class="kicker">ERP</span><h3>${esc(i.provider.toUpperCase())}</h3><p>Status: <strong>${esc(statusLabels[i.status]||i.status)}</strong></p><p>${esc(i.config?.notes||'')}</p><div style="margin-top:14px"><span class="badge ${i.status==='active'?'green':'gold'}">${esc(i.status)}</span></div></div>`).join('')||'<div class="empty">Nenhuma integração.</div>'}</section>`; }
+async function renderIntegrations(request){ const {data,error}=await supabase.from('integration_connections').select('*').eq('tenant_id',state.tenant.id).order('provider');if(!adminScrollCurrent(request))return;if(error)throw error;content.innerHTML=`<section class="panel"><div class="panel-head"><div><h2>Integrações</h2><p>Conectores externos isolados do catálogo canônico.</p></div></div>${(data||[]).map(i=>`<div class="planned-card"><span class="kicker">ERP</span><h3>${esc(i.provider.toUpperCase())}</h3><p>Status: <strong>${esc(statusLabels[i.status]||i.status)}</strong></p><p>${esc(i.config?.notes||'')}</p><div style="margin-top:14px"><span class="badge ${i.status==='active'?'green':'gold'}">${esc(i.status)}</span></div></div>`).join('')||'<div class="empty">Nenhuma integração.</div>'}</section>`; }
 
 async function invokeUsers(body){ const {data,error}=await supabase.functions.invoke('luff-admin-users',{body}); if(error)throw error; if(data?.error)throw new Error(data.error); return data; }
-async function renderTeam(){
+async function renderTeam(request){
   if(!isOwner()){
-    const {data,error}=await supabase.from('members').select('*').eq('tenant_id',state.tenant.id).order('created_at');if(error)throw error;content.innerHTML=`<section class="panel"><div class="panel-head"><div><h2>Equipe</h2><p>Consulta de usuários autorizados.</p></div></div><div class="mini-list">${(data||[]).map(m=>`<div class="mini-item"><span>${esc(m.display_name||m.email||m.user_id)}</span><span class="badge dark">${esc(roleLabels[m.role]||m.role)}</span></div>`).join('')}</div></section>`;return;
+    const {data,error}=await supabase.from('members').select('*').eq('tenant_id',state.tenant.id).order('created_at');if(!adminScrollCurrent(request))return;if(error)throw error;content.innerHTML=`<section class="panel"><div class="panel-head"><div><h2>Equipe</h2><p>Consulta de usuários autorizados.</p></div></div><div class="mini-list">${(data||[]).map(m=>`<div class="mini-item"><span>${esc(m.display_name||m.email||m.user_id)}</span><span class="badge dark">${esc(roleLabels[m.role]||m.role)}</span></div>`).join('')}</div></section>`;return;
   }
-  const data=await invokeUsers({action:'list'}); const users=data.users||[];
+  const data=await invokeUsers({action:'list'});if(!adminScrollCurrent(request))return; const users=data.users||[];
   content.innerHTML=`<div class="callout"><strong>Acesso interno:</strong> não existe cadastro público. Somente o Owner cria contas e define permissões.</div><section class="panel"><div class="panel-head"><div><h2>Equipe e permissões</h2><p>Owner, Manager e Staff.</p></div><button class="btn primary" data-action="new-user">Novo usuário</button></div><div class="table-wrap"><table><thead><tr><th>Usuário</th><th>E-mail</th><th>Papel</th><th>Status</th><th>Último acesso</th><th></th></tr></thead><tbody>${users.map(u=>`<tr><td><strong>${esc(u.display_name)}</strong></td><td>${esc(u.email||'—')}</td><td><span class="badge dark">${esc(roleLabels[u.role]||u.role)}</span></td><td>${esc(statusLabels[u.status]||u.status)}</td><td>${dtBR(u.last_sign_in_at)}</td><td><div class="row-actions"><button class="btn small secondary" data-action="edit-user" data-id="${u.user_id}" data-json="${esc(JSON.stringify(u))}">Editar</button><button class="btn small secondary" data-action="password-user" data-id="${u.user_id}">Senha</button></div></td></tr>`).join('')}</tbody></table></div></section>`;
 }
 
-async function renderLogs(){ const {data,error}=await supabase.from('audit_logs').select('*').eq('tenant_id',state.tenant.id).order('created_at',{ascending:false}).limit(200);if(error)throw error;content.innerHTML=`<section class="panel"><div class="panel-head"><div><h2>Auditoria</h2><p>Últimas 200 ações registradas.</p></div></div>${(data||[]).length?`<div class="table-wrap"><table><thead><tr><th>Data</th><th>Ação</th><th>Entidade</th><th>Usuário</th></tr></thead><tbody>${data.map(l=>`<tr><td>${dtBR(l.created_at)}</td><td><strong>${esc(l.action)}</strong></td><td>${esc(l.entity_type)}</td><td>${esc(l.actor_user_id||'Sistema')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Nenhum log.</div>'}</section>`; }
+async function renderLogs(request){ const {data,error}=await supabase.from('audit_logs').select('*').eq('tenant_id',state.tenant.id).order('created_at',{ascending:false}).limit(200);if(!adminScrollCurrent(request))return;if(error)throw error;content.innerHTML=`<section class="panel"><div class="panel-head"><div><h2>Auditoria</h2><p>Últimas 200 ações registradas.</p></div></div>${(data||[]).length?`<div class="table-wrap"><table><thead><tr><th>Data</th><th>Ação</th><th>Entidade</th><th>Usuário</th></tr></thead><tbody>${data.map(l=>`<tr><td>${dtBR(l.created_at)}</td><td><strong>${esc(l.action)}</strong></td><td>${esc(l.entity_type)}</td><td>${esc(l.actor_user_id||'Sistema')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Nenhum log.</div>'}</section>`; }
 
 function fieldHtml(f,v){
   const val=v?.[f.name]; const cls=f.wide?'wide':'';
