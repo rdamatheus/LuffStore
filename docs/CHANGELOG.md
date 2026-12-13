@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-13 — Admin UX: correção de contraste da barra inferior
+
+- Homologação da versão 20261213-18: responsável informou 19 de 20 testes aprovados no iPhone (aparência clara/escura/automática, persistência, calendário, cartões, legendas, formulário escuro, cores originais, proteção contra descarte, menu, atalhos, busca, carrossel, apresentação, referências e rolagem). Única pendência: aparência da barra inferior no modo escuro. Validate LUFF da versão 18 concluído com sucesso.
+- Causa identificada: especificidade do seletor de fundo branco no layout mobile compacto (0,3,0) superava o seletor do tema escuro (0,2,0). Correção exclusivamente CSS com seletor de tema e layout (0,4,0); fundo grafite e borda do tema, mantendo realce dourado do atalho ativo. Tema claro preservado.
+- CSS 20261213-19, JavaScript 20261213-18 preservado. Base de reversão e21eae78ed6aac0fc088c8e909b22726f31d6827. Nenhuma alteração de dados, permissões, formulários, navegação ou site público. Teste visual da barra no iPhone ainda pendente.
+
+
 ## 2026-12-13 — Admin UX: etapa 3, tema e proteção de edição
 
 - Etapa 2 (20261213-17) homologada pelo responsável; Validate LUFF concluído com sucesso. Últimas duas melhorias da autorização de 12 itens.
