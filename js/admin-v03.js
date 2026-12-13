@@ -174,6 +174,7 @@ async function authorize(session){
 }
 
 function showLogin(message=''){
+  closeAdminLabs();
   forceCloseDialog();
   closeAdminMenu(false);
   uxReset();
@@ -481,6 +482,77 @@ adminThemeChoice.addEventListener('change',()=>setAdminTheme(adminThemeChoice.va
 if(adminThemeMedia.addEventListener)adminThemeMedia.addEventListener('change',applyAdminTheme);
 else if(adminThemeMedia.addListener)adminThemeMedia.addListener(applyAdminTheme);
 applyAdminTheme();
+
+// LUFF Labs: local opt-in gates. Never use these flags as authorization.
+const adminLabsKey='luff-admin-labs-v1';
+const adminLabsSafeMode=new URLSearchParams(location.search).get('labs')==='off';
+const adminLabsRegistry=Object.freeze([
+ Object.freeze({id:'workspace',title:'Central de trabalho',description:'Prioridades e início personalizado.',available:false}),
+ Object.freeze({id:'planner',title:'Planner avançado',description:'Agenda unificada, filtros salvos e novas visualizações.',available:false}),
+ Object.freeze({id:'studio',title:'Estúdio de conteúdo',description:'Conferência, prévias e biblioteca de mídias.',available:false}),
+ Object.freeze({id:'appExperience',title:'Experiência de aplicativo',description:'Preferências, conexão e ajustes de interface.',available:false})
+]);
+function normalizeAdminLabs(value,registry=adminLabsRegistry){
+ const selected=value&&typeof value==='object'&&!Array.isArray(value)&&Array.isArray(value.features)?value.features:[];
+ const allowed=new Set(registry.filter(f=>f.available===true).map(f=>f.id));
+ return {enabled:value?.enabled===true,features:[...new Set(selected.filter(id=>allowed.has(id)))]};
+}
+function readAdminLabs(){
+ try{return normalizeAdminLabs(JSON.parse(localStorage.getItem(adminLabsKey)||'null'));}catch{return normalizeAdminLabs(null);}
+}
+let adminLabsSettings=readAdminLabs();
+function adminLabIsEnabled(id){
+ return !adminLabsSafeMode&&adminLabsSettings.enabled===true&&adminLabsRegistry.some(f=>f.id===id&&f.available===true)&&adminLabsSettings.features.includes(id);
+}
+function adminLabsPersist(value){
+ const normalized=normalizeAdminLabs(value);
+ try{localStorage.setItem(adminLabsKey,JSON.stringify(normalized));return true;}catch{return false;}
+}
+const adminLabsDialog=$('#adminLabsDialog'),adminLabsMaster=$('#adminLabsMaster'),adminLabsFeatures=$('#adminLabsFeatures'),adminLabsMessage=$('#adminLabsMessage');
+function refreshAdminLabsEntry(){
+ $('#adminLabsEntry').hidden=false;
+ const release=app.dataset.adminRelease||'não identificada';
+ $('#adminReleaseLabel').textContent=release;
+ $('#adminLabsBadge').textContent=adminLabsSafeMode?'Modo de segurança':adminLabsSettings.enabled?'Experimentos permitidos':'Modo estável';
+}
+function refreshAdminLabsControls(){
+ const blocked=adminLabsSafeMode||!adminLabsMaster.checked;
+ adminLabsFeatures.querySelectorAll('input[data-lab-feature]').forEach(input=>{input.disabled=blocked;});
+}
+function openAdminLabs(){
+ if(app.hidden||!state.session||!state.tenant||adminLabsDialog.open||dialog.open||adminUXDialog.open)return;
+ if(typeof adminLabsDialog.showModal!=='function')return;
+ closeAdminMenu();
+ adminLabsSettings=readAdminLabs();
+ refreshAdminLabsEntry();
+ $('#adminLabsVersion').textContent='Versão atual: '+(app.dataset.adminRelease||'não identificada')+' · Base estável: 20261213-19';
+ $('#adminLabsSafe').hidden=!adminLabsSafeMode;
+ adminLabsMaster.checked=!adminLabsSafeMode&&adminLabsSettings.enabled;
+ adminLabsMaster.disabled=adminLabsSafeMode;
+ adminLabsFeatures.innerHTML=adminLabsRegistry.map(f=>'<div class="admin-labs-feature">'+(f.available?'<label><input type="checkbox" data-lab-feature="'+esc(f.id)+'" '+(adminLabsSettings.features.includes(f.id)?'checked':'')+'><strong>'+esc(f.title)+'</strong></label>':'<div class="admin-labs-feature-head"><strong>'+esc(f.title)+'</strong><small>Em planejamento</small></div>')+'<p>'+esc(f.description)+'</p></div>').join('');
+ adminLabsMessage.textContent=adminLabsSafeMode?'O modo de segurança prevalece sobre preferências salvas.':'Ainda não há experimentos liberados nesta versão. Permitir experimentos não ativa recursos em planejamento.';
+ $('#adminLabsApply').disabled=adminLabsSafeMode;
+ $('#adminLabsReset').disabled=adminLabsSafeMode;
+ refreshAdminLabsControls();
+ adminLabsDialog.showModal();
+ $('#adminLabsClose').focus({preventScroll:true});
+}
+function closeAdminLabs(){if(adminLabsDialog.open)adminLabsDialog.close();}
+function applyAdminLabs(reset=false){
+ if(adminLabsSafeMode||!adminLabsDialog.open||app.hidden||!state.session)return;
+ const selected=Array.from(adminLabsFeatures.querySelectorAll('input[data-lab-feature]:checked'),el=>el.dataset.labFeature);
+ const next=normalizeAdminLabs(reset?null:{enabled:adminLabsMaster.checked,features:selected});
+ if(!adminLabsPersist(next)){adminLabsMessage.textContent='Não foi possível salvar as preferências neste navegador. Nada foi alterado; use ?labs=off para desativar os experimentos nesta página.';return;}
+ // Reload the current authorized route to apply future gates from a consistent initial state.
+ adminLabsSettings=next;refreshAdminLabsEntry();closeAdminLabs();location.reload();
+}
+$('#adminLabsOpen').addEventListener('click',openAdminLabs);
+$('#adminLabsClose').addEventListener('click',closeAdminLabs);
+adminLabsMaster.addEventListener('change',refreshAdminLabsControls);
+$('#adminLabsApply').addEventListener('click',()=>applyAdminLabs());
+$('#adminLabsReset').addEventListener('click',()=>applyAdminLabs(true));
+window.addEventListener('popstate',closeAdminLabs);
+refreshAdminLabsEntry();
 
 const adminScrollPositions=new Map();
 let adminScrollRendered=null,adminScrollPending=null,adminScrollSession='';
@@ -979,6 +1051,7 @@ content.addEventListener('click',async e=>{
 
 supabase.auth.onAuthStateChange((event,session)=>{
   if(event==='PASSWORD_RECOVERY' && session && resetForm){
+    closeAdminLabs();
     forceCloseDialog();
     closeAdminMenu(false);
     uxReset();
