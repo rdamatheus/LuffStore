@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-13 — Marketing: continuidade de navegação e rolagem
+
+- Homologação da galeria 20261213-12: responsável confirmou funcionamento correto no iPhone.
+- Causa identificada: renderView substituía toda a área por um indicador curto a cada ação, reduzindo a altura do documento e deslocando a rolagem para o menu mobile.
+- Marketing mantém a tela anterior durante a consulta, reserva a altura, restaura a posição ao aplicar filtros, salvar ou atualizar e mantém memória de posição por ficha/aba durante a sessão no módulo. Ao abrir tela nova, posiciona no início do conteúdo, abaixo do menu. Estado de navegação apenas em memória; não grava no banco.
+- Galeria mantém slide selecionado por ID, referências/versões abertas e controles de organização abertos nas atualizações. Toasts de salvamento não deslocam o layout. Galeria privada, visualizador, download, permissões e regras existentes preservados.
+- Escopo: somente Marketing/Admin, sem alteração de outros módulos, site público, schema, integrações ou conteúdo. Versão 20261213-13. Testes simulados e comparação de escopo; homologação física no iPhone pendente. Reversão por commits, sem dados a remover.
+
+
 ## 2026-12-13 — Marketing: galeria compacta e prévia de publicação
 
 - Autorização: reorganizar visualmente referências e artes finais, sem mudanças de dados, regras, site público ou arquitetura.
