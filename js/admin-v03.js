@@ -174,6 +174,7 @@ async function authorize(session){
 }
 
 function showLogin(message=''){
+  forceCloseDialog();
   closeAdminMenu(false);
   uxReset();
   marketingMediaUI.closeViewer();
@@ -193,6 +194,7 @@ function showApp(){
   $$('.owner-only').forEach(el=>el.hidden=!isOwner());
 }
 function navigate(view, replace=false){
+  if(adminPolishEnabled&&!allowDialogNavigation())return;
   if(view==='logs' && !isOwner()) view='dashboard';
   const hash=replace&&view==='marketing'&&routeFromHash()==='marketing'?location.hash:`#${view}`;
   if(replace) history.replaceState(null,'',`${location.pathname}${location.search}${hash}`);
@@ -274,7 +276,7 @@ document.addEventListener('keydown',e=>{
  if(!adminMenuOpened)return;
  if(e.key==='Escape'){e.preventDefault();closeAdminMenu();return;}
  if(e.key!=='Tab')return;
- const targets=Array.from(adminMenuSidebar.querySelectorAll('button:not([disabled]),a[href]')).filter(el=>!el.hidden&&el.getClientRects().length);
+ const targets=Array.from(adminMenuSidebar.querySelectorAll('button:not([disabled]),a[href],select:not([disabled])')).filter(el=>!el.hidden&&el.getClientRects().length);
  if(!targets.length)return;
  const first=targets[0],last=targets[targets.length-1],active=document.activeElement;
  if(e.shiftKey&&(active===first||!adminMenuSidebar.contains(active))){e.preventDefault();last.focus({preventScroll:true});}
@@ -285,9 +287,9 @@ if(adminMenuMedia.addEventListener)adminMenuMedia.addEventListener('change',onAd
 else if(adminMenuMedia.addListener)adminMenuMedia.addListener(onAdminMenuResize);
 syncAdminMenu();
 
-$('#logoutBtn').addEventListener('click', async()=>{ closeAdminMenu(false); await supabase.auth.signOut(); showLogin(); });
+$('#logoutBtn').addEventListener('click', async()=>{ if(adminPolishEnabled&&!allowDialogNavigation())return;closeAdminMenu(false); await supabase.auth.signOut(); showLogin(); });
 $$('.nav-item').forEach(b=>b.addEventListener('click',()=>{closeAdminMenu();navigate(b.dataset.view);}));
-window.addEventListener('popstate',()=>{closeAdminMenu();if(state.session)renderView(routeFromHash());});
+window.addEventListener('popstate',()=>{if(adminPolishEnabled&&!allowDialogNavigation()){restoreDialogRoute();return;}closeAdminMenu();if(state.session)renderView(routeFromHash());});
 
 // Optional Admin navigation enhancements. No database writes or persisted business data.
 const adminUXEnabled=new URLSearchParams(location.search).get('ux')!=='classic';
@@ -449,6 +451,36 @@ if(adminUXEnabled){
   uxWriteFavorites(values);adminUXDialog.close();uxRender();
  });
 }
+
+// Local appearance only. No customer or business data is saved.
+const adminPolishEnabled=new URLSearchParams(location.search).get('polish')!=='classic';
+const adminThemeMedia=window.matchMedia('(prefers-color-scheme: dark)');
+const adminThemeKey='luff-admin-theme-v1';
+const adminThemeChoice=$('#adminThemeChoice'),adminThemeControl=$('#adminThemeControl');
+function validAdminTheme(value){return ['light','dark','auto'].includes(value)?value:'light';}
+function readAdminTheme(){
+ const requested=new URLSearchParams(location.search).get('theme');
+ if(['light','dark','auto'].includes(requested))return requested;
+ try{return validAdminTheme(localStorage.getItem(adminThemeKey));}catch{return 'light';}
+}
+let adminThemePreference=readAdminTheme();
+function resolveAdminTheme(preference,systemDark){return preference==='dark'||(preference==='auto'&&systemDark)?'dark':'light';}
+function applyAdminTheme(){
+ const theme=adminPolishEnabled?resolveAdminTheme(adminThemePreference,adminThemeMedia.matches):'light';
+ document.documentElement.dataset.adminTheme=theme;
+ adminThemeChoice.value=adminThemePreference;
+ adminThemeControl.hidden=!adminPolishEnabled;
+}
+function setAdminTheme(value){
+ adminThemePreference=validAdminTheme(value);
+ try{localStorage.setItem(adminThemeKey,adminThemePreference);}catch{}
+ try{const url=new URL(location.href);url.searchParams.delete('theme');history.replaceState(history.state,'',url.pathname+url.search+url.hash);}catch{}
+ applyAdminTheme();
+}
+adminThemeChoice.addEventListener('change',()=>setAdminTheme(adminThemeChoice.value));
+if(adminThemeMedia.addEventListener)adminThemeMedia.addEventListener('change',applyAdminTheme);
+else if(adminThemeMedia.addListener)adminThemeMedia.addListener(applyAdminTheme);
+applyAdminTheme();
 
 const adminScrollPositions=new Map();
 let adminScrollRendered=null,adminScrollPending=null,adminScrollSession='';
@@ -612,6 +644,7 @@ function marketingParams(){
 }
 
 function marketingNavigate(params){
+  if(adminPolishEnabled&&!allowDialogNavigation())return;
   const q=new URLSearchParams();
   Object.entries(params).forEach(([k,v])=>{if(v)q.set(k,v);});
   const hash='#marketing'+(q.size?'?'+q.toString():'');
@@ -794,10 +827,86 @@ function fieldHtml(f,v){
   if(f.type==='multiselect') { const selected=new Set(f.value||[]); return `<label class="${cls}">${esc(f.label)}<select name="${f.name}" multiple size="${f.size||8}">${(f.options||[]).map(o=>`<option value="${esc(o.value)}" ${selected.has(o.value)?'selected':''}>${esc(o.label)}</option>`).join('')}</select><span class="subtle">Use Ctrl/Cmd para selecionar vários.</span></label>`; }
   return `<label class="${cls}">${esc(f.label)}<input name="${f.name}" type="${f.type||'text'}" value="${esc(val??'')}" ${f.required?'required':''} ${f.min!=null?`min="${f.min}"`:''} ${f.step?`step="${f.step}"`:''}></label>`;
 }
-function openDialog({title,eyebrow='Cadastro',fields,values={},onSubmit}){ $('#dialogEyebrow').textContent=eyebrow;$('#dialogTitle').textContent=title;dialogError.textContent='';dialogFields.innerHTML=fields.map(f=>fieldHtml(f,values)).join('');dialogSubmit=async fd=>onSubmit(fd);dialog.showModal(); }
-function closeDialog(){dialog.close();dialogSubmit=null;}
-$('#dialogClose').onclick=closeDialog; $('#dialogCancel').onclick=closeDialog;
-entityForm.addEventListener('submit',async e=>{e.preventDefault();if(!dialogSubmit)return;const btn=$('button[type="submit"]',entityForm);btn.disabled=true;dialogError.textContent='';try{const fd=new FormData(entityForm);await dialogSubmit(fd);closeDialog();await renderView(state.view);flash('Alteração salva.');}catch(error){console.error(error);dialogError.textContent=error?.message||'Não foi possível salvar.';}finally{btn.disabled=false;}});
+// Central entity dialog: guard unsaved edits without changing save callbacks.
+let dialogBaseline=null,dialogSaving=false,dialogRoute=null,dialogUnloadListening=false;
+function dialogSnapshot(){
+ return JSON.stringify(Array.from(dialogFields.querySelectorAll('input,select,textarea')).map(el=>[
+  el.name,el.type,
+  el.type==='checkbox'||el.type==='radio'?el.checked:
+  el.multiple?Array.from(el.selectedOptions,o=>o.value):el.value,
+  !!el.validity?.badInput
+ ]));
+}
+function dialogHasChanges(){return !!(dialog.open&&dialogBaseline!==null&&dialogSnapshot()!==dialogBaseline);}
+function dialogBeforeUnload(e){
+ if(!adminPolishEnabled||(!dialogSaving&&!dialogHasChanges()))return;
+ e.preventDefault();e.returnValue='';
+}
+function syncDialogProtection(){
+ const dirty=adminPolishEnabled&&dialogHasChanges();
+ const status=$('#dialogDirtyStatus');
+ status.hidden=!adminPolishEnabled||(!dirty&&!dialogSaving);
+ status.textContent=dialogSaving?'Salvando alterações…':'Alterações não salvas';
+ const needed=adminPolishEnabled&&(dirty||dialogSaving);
+ if(needed&&!dialogUnloadListening){window.addEventListener('beforeunload',dialogBeforeUnload);dialogUnloadListening=true;}
+ else if(!needed&&dialogUnloadListening){window.removeEventListener('beforeunload',dialogBeforeUnload);dialogUnloadListening=false;}
+}
+function setDialogSaving(value){
+ dialogSaving=value;
+ dialogFields.inert=value;
+ $('#dialogClose').disabled=value;$('#dialogCancel').disabled=value;
+ $('button[type="submit"]',entityForm).disabled=value;
+ syncDialogProtection();
+}
+function clearDialogState(){
+ dialogSubmit=null;dialogBaseline=null;dialogRoute=null;
+ setDialogSaving(false);
+ dialogFields.replaceChildren();dialogError.textContent='';
+}
+function forceCloseDialog(){
+ if(dialog.open)dialog.close();
+ clearDialogState();
+}
+function requestCloseDialog(){
+ if(!dialog.open)return true;
+ if(dialogSaving)return false;
+ if(adminPolishEnabled&&dialogHasChanges()&&!window.confirm('Há alterações não salvas. Deseja descartá-las?'))return false;
+ forceCloseDialog();return true;
+}
+function allowDialogNavigation(){
+ return !dialog.open||requestCloseDialog();
+}
+function restoreDialogRoute(){
+ if(!dialogRoute)return;
+ const current=location.pathname+location.search+location.hash;
+ if(current!==dialogRoute)history.pushState(null,'',dialogRoute);
+}
+function openDialog({title,eyebrow='Cadastro',fields,values={},onSubmit}){
+ if(dialog.open&&!requestCloseDialog())return;
+ $('#dialogEyebrow').textContent=eyebrow;$('#dialogTitle').textContent=title;dialogError.textContent='';
+ dialogFields.innerHTML=fields.map(f=>fieldHtml(f,values)).join('');
+ dialogSubmit=async fd=>onSubmit(fd);
+ dialogRoute=location.pathname+location.search+location.hash;
+ dialog.showModal();dialogBaseline=dialogSnapshot();syncDialogProtection();
+}
+$('#dialogClose').onclick=requestCloseDialog;$('#dialogCancel').onclick=requestCloseDialog;
+dialog.addEventListener('cancel',e=>{e.preventDefault();requestCloseDialog();});
+dialog.addEventListener('close',()=>{if(!dialog.open)clearDialogState();});
+dialogFields.addEventListener('input',syncDialogProtection);dialogFields.addEventListener('change',syncDialogProtection);
+entityForm.addEventListener('submit',async e=>{
+ e.preventDefault();if(!dialogSubmit||dialogSaving)return;
+ const fd=new FormData(entityForm),submit=dialogSubmit,session=adminScrollSessionKey();
+ setDialogSaving(true);dialogError.textContent='';
+ try{
+  await submit(fd);
+  if(dialogSubmit!==submit||session!==adminScrollSessionKey())return;
+  forceCloseDialog();await renderView(state.view);
+  if(session===adminScrollSessionKey())flash('Alteração salva.');
+ }catch(error){
+  console.error(error);
+  if(dialogSubmit===submit&&session===adminScrollSessionKey())dialogError.textContent=error?.message||'Não foi possível salvar.';
+ }finally{if(dialogSubmit===submit)setDialogSaving(false);}
+});
 const val=(fd,n)=>String(fd.get(n)||'').trim(); const bool=(fd,n)=>fd.get(n)==='on'; const num=(fd,n)=>{const x=val(fd,n);return x===''?null:Number(x)};
 
 async function save(table,payload,id){ let q=id?supabase.from(table).update(payload).eq('tenant_id',state.tenant.id).eq('id',id):supabase.from(table).insert({tenant_id:state.tenant.id,...payload});const {data,error}=await q.select('*').single();if(error)throw error;await audit(id?'update':'create',table,data.id);return data; }
@@ -870,6 +979,7 @@ content.addEventListener('click',async e=>{
 
 supabase.auth.onAuthStateChange((event,session)=>{
   if(event==='PASSWORD_RECOVERY' && session && resetForm){
+    forceCloseDialog();
     closeAdminMenu(false);
     uxReset();
     marketingMediaUI.closeViewer();
