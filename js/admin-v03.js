@@ -150,7 +150,7 @@ async function audit(action, entityType, entityId=null, metadata={}){
   await supabase.from('audit_logs').insert({tenant_id:state.tenant.id,actor_user_id:state.session.user.id,action,entity_type:entityType,entity_id:entityId,metadata});
 }
 
-const storeModule=()=>import('./store-access.js?v=20261214-24');
+const storeModule=()=>import('./store-access.js?v=20261214-25');
 const storeFormat=password=>/^Loja-[0-9a-f]{18}!A7$/.test(password);
 function storeMessage(err){
   if(err?.status===429)return 'Muitas tentativas. Aguarde 5 minutos antes de tentar novamente.';
@@ -660,6 +660,10 @@ async function renderView(view){
  try{
   const renderers={dashboard:renderDashboard,taxonomy:renderTaxonomy,products:renderProducts,brands:renderBrands,attributes:renderAttributes,collections:renderCollections,looks:renderLooks,site:renderSite,marketing:renderMarketing,clients:renderClients,indicators:renderIndicators,integrations:renderIntegrations,team:renderTeam,logs:renderLogs};
   await renderers[view](request);
+  if(view==="marketing"&&!advanced&&isOwner()&&adminScrollCurrent(request)){
+   const tasks=document.createElement("button");tasks.className="btn";tasks.textContent="Loja · Tarefas e envios";
+   tasks.onclick=async()=>{try{await (await storeModule()).ownerDesk(supabase);}catch(e){showError(e);}};content.prepend(tasks);
+  }
  }catch(error){if(adminScrollCurrent(request)){content.innerHTML='<div class="empty">Não foi possível carregar esta área.</div>';showError(error);}}
  finally{adminScrollFinish(request);}
 }

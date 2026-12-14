@@ -49,3 +49,24 @@ where m.tenant_id=a.tenant_id and m.user_id=a.staff_id and m.role='staff';
 update luff.store_access set session_digest=null,expires_at=null,revision=gen_random_uuid();
 commit;
 ```
+
+## Painel da Loja 2.0 · 20261214-25 · 14/12/2026
+
+Objetivo — reduzir rolagem no celular e separar tarefas da equipe, referências, consulta de catálogo e publicações confirmadas.
+
+- Proprietário → Marketing padrão → Loja · Tarefas e envios. Criar tarefa com prazo de Brasília, instruções e checklist. Produto, campanha e conteúdo são vínculos opcionais. Aprovar ou pedir ajustes após a entrega. Uma devolução reabre o checklist. A revisão de uma foto é independente da revisão da tarefa.
+- Loja → Início ou Planner → salvar progresso, enviar fotos e concluir a tarefa. Uma tarefa pode ser concluída sem imagem, com todos os itens marcados. Aguardando fotos é uma estimativa com base em planejados sem final nem referência da loja. A marca vem do título. Lista inclui itens sem data.
+- Loja → Produtos → abrir a grade de variações para confirmar o estoque. MODEL- é exemplo. Fotos do catálogo vêm de product_media. Enviar uma foto cria um material privado sem publicar no catálogo.
+- Marketing → Enviar materiais para fotos avulsas ou vinculadas, com observação. JPEG convertido no aparelho até 2560 px e 8 MiB, 12 por fila. Duplicatas por hash, autor e destino. Uma referência vinculada diretamente a uma postagem permanece no fluxo existente de marketing_media, sem avaliação separada de foto. Conferir o histórico antes de repetir em caso de falha de rede.
+- Marketing → Acervo para artes finais. Baixar por arquivo ou compartilhar o conjunto em aparelhos compatíveis. Já publiquei registra a publicação manual de pronto/agendado após confirmação. Nenhum envio às redes.
+- Sem alteração no login, ERP, DNS, certificado, preços ou estoque. Conta operacional compartilhada identifica a loja, sem distinguir pessoas. Usar conexão HTTPS válida e substituir a credencial da loja exposta antes do uso.
+
+### Validação e limites
+
+Chromium com sessões e dados simulados nos dois perfis, larguras 390 e 1366, testes store_access.py e planner.py. Node 24 tests/store_work.mjs com cliente simulado. Banco real com gravações sintéticas revertidas, RLS habilitada, sem acesso direto de anon ou authenticated às duas novas tabelas. Função luff-store-access v2 conferida após publicação, mesma validação própria de sessão. Homologação pendente em aparelho real para câmera, compartilhamento, download e sessões autenticadas. As consultas usam o limite de linhas configurado na API. Verificar paginação quando o volume crescer.
+
+### Reversão preservando dados
+
+1. Base d1c97ed53ba6f51b33d3a37a8812511e9a2a23c6, branch stable-20261214-24. Reverter com git revert o commit da versão 20261214-25 na master e conferir Validate LUFF e Pages. Recarregar o painel. A função v2 aceita o cliente anterior.
+2. Se necessário, após retornar a interface, reimplantar somente luff-store-access da branch estável, com validação própria e verify_jwt=false como na v1. Conferir login, lista e saída em ambos os perfis.
+3. Preservar store_tasks, store_submissions, políticas, arquivos privados e histórico. A reversão de versão mantém os dados e as alterações operacionais feitas pelos usuários. Não executar o roteiro de desprovisionamento para voltar à versão 24.
