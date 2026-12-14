@@ -101,6 +101,7 @@ if(recoveryForm && resetForm){
   resetForm.addEventListener('submit',async e=>{
     e.preventDefault(); $('#resetError').textContent='';
     const password=$('#newPassword').value;
+    if(storeFormat(password)){$('#resetError').textContent='Formato reservado ao acesso da loja.';return;}
     if(password.length<10){$('#resetError').textContent='Use pelo menos 10 caracteres.';return;}
     if(password!==$('#confirmPassword').value){$('#resetError').textContent='As senhas não coincidem.';return;}
     if(!recoverySession){$('#resetError').textContent='Link inválido ou expirado. Solicite outro link.';return;}
@@ -149,6 +150,8 @@ async function audit(action, entityType, entityId=null, metadata={}){
   await supabase.from('audit_logs').insert({tenant_id:state.tenant.id,actor_user_id:state.session.user.id,action,entity_type:entityType,entity_id:entityId,metadata});
 }
 
+const storeModule=()=>import('./store-access.js?v=20261214-23');
+const storeFormat=password=>/^Loja-[0-9a-f]{18}!A7$/.test(password);
 async function bootstrapSession(){
   const {data:{session},error}=await supabase.auth.getSession();
   if(recoverySession) return;
@@ -157,11 +160,17 @@ async function bootstrapSession(){
     $('#recoveryError').textContent='Se o link não abrir a tela de nova senha, solicite outro link de recuperação.';
     return;
   }
+  if(!session&&!error){
+    try{
+      if(sessionStorage.getItem('luff-store-access-v1')&&await (await storeModule()).storeLogin(supabase))return;
+    }catch{return showLogin('Sessão da loja indisponível. Entre novamente.');}
+  }
   if(error || !session) return showLogin();
   try { await authorize(session); } catch(e){ console.error(e); await supabase.auth.signOut(); showLogin('Sua conta não possui acesso ativo ao painel LUFF.'); }
 }
 
 async function authorize(session){
+  if(session.user?.app_metadata?.luff_store_only)throw Error('Use o acesso da loja.');
   state.session=session;
   const {data:tenant,error:te}=await supabase.from('tenants').select('*').eq('slug',TENANT_SLUG).single();
   if(te) throw te;
@@ -174,6 +183,7 @@ async function authorize(session){
 }
 
 function showLogin(message=''){
+  content.replaceChildren();
   plannerCleanup?.();plannerCleanup=null;app.classList.remove('pa-active');
   closeAdminLabs();
   forceCloseDialog();
@@ -208,6 +218,12 @@ loginForm.addEventListener('submit', async e=>{
   e.preventDefault(); loginError.textContent=''; if($('#loginStatus')) $('#loginStatus').textContent='';
   const btn=$('button[type="submit"]',loginForm); btn.disabled=true; btn.textContent='Entrando…';
   try{
+    if(storeFormat($('#password').value)){
+      try{
+        await (await storeModule()).storeLogin(supabase,{email:$('#email').value.trim(),password:$('#password').value});
+      }catch{loginError.textContent='Acesso indisponível. Confira e-mail e senha ou tente novamente mais tarde.';}
+      return;
+    }
     const {data,error}=await supabase.auth.signInWithPassword({email:$('#email').value.trim(),password:$('#password').value});
     if(error) throw error;
     if(!data.session) throw new Error('Sessão não foi criada.');
@@ -986,6 +1002,9 @@ async function renderTeam(request){
   }
   const data=await invokeUsers({action:'list'});if(!adminScrollCurrent(request))return; const users=data.users||[];
   content.innerHTML=`<div class="callout"><strong>Acesso interno:</strong> não existe cadastro público. Somente o Owner cria contas e define permissões.</div><section class="panel"><div class="panel-head"><div><h2>Equipe e permissões</h2><p>Owner, Manager e Staff.</p></div><button class="btn primary" data-action="new-user">Novo usuário</button></div><div class="table-wrap"><table><thead><tr><th>Usuário</th><th>E-mail</th><th>Papel</th><th>Status</th><th>Último acesso</th><th></th></tr></thead><tbody>${users.map(u=>`<tr><td><strong>${esc(u.display_name)}</strong></td><td>${esc(u.email||'—')}</td><td><span class="badge dark">${esc(roleLabels[u.role]||u.role)}</span></td><td>${esc(statusLabels[u.status]||u.status)}</td><td>${dtBR(u.last_sign_in_at)}</td><td><div class="row-actions"><button class="btn small secondary" data-action="edit-user" data-id="${u.user_id}" data-json="${esc(JSON.stringify(u))}">Editar</button><button class="btn small secondary" data-action="password-user" data-id="${u.user_id}">Senha</button></div></td></tr>`).join('')}</tbody></table></div></section>`;
+  const storeHost=document.createElement('div');content.prepend(storeHost);
+  try{await (await storeModule()).setupStore(supabase,storeHost);}
+  catch{storeHost.textContent='Gestão do celular da loja indisponível.';}
 }
 
 async function renderLogs(request){ const {data,error}=await supabase.from('audit_logs').select('*').eq('tenant_id',state.tenant.id).order('created_at',{ascending:false}).limit(200);if(!adminScrollCurrent(request))return;if(error)throw error;content.innerHTML=`<section class="panel"><div class="panel-head"><div><h2>Auditoria</h2><p>Últimas 200 ações registradas.</p></div></div>${(data||[]).length?`<div class="table-wrap"><table><thead><tr><th>Data</th><th>Ação</th><th>Entidade</th><th>Usuário</th></tr></thead><tbody>${data.map(l=>`<tr><td>${dtBR(l.created_at)}</td><td><strong>${esc(l.action)}</strong></td><td>${esc(l.entity_type)}</td><td>${esc(l.actor_user_id||'Sistema')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Nenhum log.</div>'}</section>`; }
@@ -1096,9 +1115,9 @@ async function openBanner(item={}){openDialog({title:item.id?'Editar banner':'No
 async function openCampaign(item={}){openDialog({title:item.id?'Editar campanha':'Nova campanha',fields:[{name:'name',label:'Nome',required:true},{name:'objective',label:'Objetivo',wide:true},{name:'channel',label:'Canal'},{name:'status',label:'Status',type:'select',required:true,options:['draft','planned','active','paused','completed','archived'].map(x=>({value:x,label:statusLabels[x]}))},{name:'starts_at',label:'Início (Brasília)',type:'datetime-local'},{name:'ends_at',label:'Fim (Brasília)',type:'datetime-local'},{name:'budget',label:'Orçamento',type:'number',step:'0.01'},{name:'notes',label:'Observações',type:'textarea',wide:true,rows:8}],values:{status:'draft',...item,starts_at:marketingLocal(item.starts_at),ends_at:marketingLocal(item.ends_at)},onSubmit:fd=>save('marketing_campaigns',{name:val(fd,'name'),objective:val(fd,'objective')||null,channel:val(fd,'channel')||null,status:val(fd,'status'),starts_at:marketingTimestamp(val(fd,'starts_at'),item.starts_at),ends_at:marketingTimestamp(val(fd,'ends_at'),item.ends_at),budget:num(fd,'budget'),notes:val(fd,'notes')||null},item.id)});}
 async function openContent(item={},stillHere=null){const {data:campaigns,error}=await supabase.from('marketing_campaigns').select('id,name').eq('tenant_id',state.tenant.id).order('name');if(stillHere&&!stillHere())return;if(error)throw error;openDialog({title:item.id?'Editar conteúdo':'Novo conteúdo',fields:[{name:'title',label:'Título interno',required:true},{name:'campaign_id',label:'Campanha',type:'select',options:(campaigns||[]).map(x=>({value:x.id,label:x.name}))},{name:'channel',label:'Canal',required:true},{name:'content_type',label:'Tipo',type:'select',required:true,options:['post','reel','story','email','whatsapp','other'].map(x=>({value:x,label:x}))},{name:'status',label:'Status',type:'select',required:true,options:['idea','planned','production','ready','scheduled','published','archived'].map(x=>({value:x,label:statusLabels[x]}))},{name:'scheduled_at',label:'Data editorial (Brasília)',type:'datetime-local'},{name:'media_url',label:'Mídia URL',type:'url',wide:true},{name:'caption',label:'Legenda / texto',type:'textarea',wide:true,rows:6}],values:{channel:'instagram',content_type:'post',status:'idea',...item,scheduled_at:marketingLocal(item.scheduled_at)},onSubmit:fd=>save('marketing_content',{title:val(fd,'title'),campaign_id:val(fd,'campaign_id')||null,channel:val(fd,'channel'),content_type:val(fd,'content_type'),status:val(fd,'status'),scheduled_at:marketingTimestamp(val(fd,'scheduled_at'),item.scheduled_at),media_url:val(fd,'media_url')||null,caption:val(fd,'caption')||null,published_at:val(fd,'status')==='published'?(item.status==='published'?(item.published_at||null):(item.published_at||new Date().toISOString())):item.published_at||null},item.id)});}
 async function openClient(item={}){openDialog({title:item.id?'Editar cliente':'Novo cliente',fields:[{name:'name',label:'Nome',required:true},{name:'phone',label:'Telefone'},{name:'email',label:'E-mail',type:'email'},{name:'birthday',label:'Aniversário',type:'date'},{name:'clothing_size',label:'Tamanho roupa'},{name:'pants_size',label:'Tamanho calça'},{name:'shoe_size',label:'Tamanho calçado'},{name:'preferred_colors',label:'Cores preferidas (separadas por vírgula)',wide:true},{name:'preferred_styles',label:'Estilos preferidos (separados por vírgula)',wide:true},{name:'notes',label:'Observações',type:'textarea',wide:true},{name:'marketing_consent',label:'Consentiu receber comunicações',type:'checkbox'}],values:{...item,preferred_colors:(item.preferred_colors||[]).join(', '),preferred_styles:(item.preferred_styles||[]).join(', ')},onSubmit:fd=>save('customers',{name:val(fd,'name'),phone:val(fd,'phone')||null,email:val(fd,'email')||null,birthday:val(fd,'birthday')||null,clothing_size:val(fd,'clothing_size')||null,pants_size:val(fd,'pants_size')||null,shoe_size:val(fd,'shoe_size')||null,preferred_colors:val(fd,'preferred_colors')?val(fd,'preferred_colors').split(',').map(x=>x.trim()).filter(Boolean):null,preferred_styles:val(fd,'preferred_styles')?val(fd,'preferred_styles').split(',').map(x=>x.trim()).filter(Boolean):null,notes:val(fd,'notes')||null,marketing_consent:bool(fd,'marketing_consent')},item.id)});}
-function openNewUser(){openDialog({title:'Novo usuário interno',eyebrow:'Equipe',fields:[{name:'display_name',label:'Nome',required:true},{name:'email',label:'E-mail',type:'email',required:true},{name:'password',label:'Senha inicial',type:'password',required:true},{name:'role',label:'Papel',type:'select',required:true,options:['owner','manager','staff'].map(x=>({value:x,label:roleLabels[x]}))}],values:{role:'staff'},onSubmit:async fd=>{await invokeUsers({action:'create',display_name:val(fd,'display_name'),email:val(fd,'email'),password:val(fd,'password'),role:val(fd,'role')});await audit('create_user','members',null,{email:val(fd,'email'),role:val(fd,'role')});}});}
+function openNewUser(){openDialog({title:'Novo usuário interno',eyebrow:'Equipe',fields:[{name:'display_name',label:'Nome',required:true},{name:'email',label:'E-mail',type:'email',required:true},{name:'password',label:'Senha inicial',type:'password',required:true},{name:'role',label:'Papel',type:'select',required:true,options:['owner','manager','staff'].map(x=>({value:x,label:roleLabels[x]}))}],values:{role:'staff'},onSubmit:async fd=>{if(storeFormat(val(fd,'password')))throw Error('Formato reservado à loja.');await invokeUsers({action:'create',display_name:val(fd,'display_name'),email:val(fd,'email'),password:val(fd,'password'),role:val(fd,'role')});await audit('create_user','members',null,{email:val(fd,'email'),role:val(fd,'role')});}});}
 function openEditUser(u){openDialog({title:`Editar ${u.display_name}`,eyebrow:'Equipe',fields:[{name:'display_name',label:'Nome',required:true},{name:'role',label:'Papel',type:'select',required:true,options:['owner','manager','staff'].map(x=>({value:x,label:roleLabels[x]}))},{name:'status',label:'Status',type:'select',required:true,options:[{value:'active',label:'Ativo'},{value:'suspended',label:'Suspenso'}]}],values:u,onSubmit:async fd=>{await invokeUsers({action:'update_member',user_id:u.user_id,display_name:val(fd,'display_name'),role:val(fd,'role'),status:val(fd,'status')});await audit('update_user','members',null,{user_id:u.user_id,role:val(fd,'role'),status:val(fd,'status')});}});}
-function openPasswordUser(id){openDialog({title:'Definir nova senha',eyebrow:'Equipe',fields:[{name:'password',label:'Nova senha',type:'password',required:true}],onSubmit:async fd=>{await invokeUsers({action:'set_password',user_id:id,password:val(fd,'password')});await audit('set_password','members',null,{user_id:id});}});}
+function openPasswordUser(id){openDialog({title:'Definir nova senha',eyebrow:'Equipe',fields:[{name:'password',label:'Nova senha',type:'password',required:true}],onSubmit:async fd=>{if(storeFormat(val(fd,'password')))throw Error('Formato reservado à loja.');await invokeUsers({action:'set_password',user_id:id,password:val(fd,'password')});await audit('set_password','members',null,{user_id:id});}});}
 
 content.addEventListener('submit',e=>{const form=e.target.closest('[data-mk-filters]');if(!form)return;e.preventDefault();const fd=new FormData(form);mkRoute({q:String(fd.get('q')||'').trim().slice(0,150),brand:fd.get('brand'),format:fd.get('format'),status:fd.get('status')});});
 content.addEventListener('input',e=>{const input=e.target.closest('[data-filter-input]');if(!input)return;const q=input.value.trim().toLowerCase();$$('[data-filter-row]',content).forEach(r=>r.hidden=!r.dataset.filterRow.includes(q));});
@@ -1150,6 +1169,10 @@ content.addEventListener('click',async e=>{
 });
 
 supabase.auth.onAuthStateChange((event,session)=>{
+  if(document.getElementById('storeConsole')){
+    if(session&&event==='SIGNED_IN'){sessionStorage.removeItem('luff-store-access-v1');location.reload();}
+    return;
+  }
   if(event==='PASSWORD_RECOVERY' && session && resetForm){
     closeAdminLabs();
     forceCloseDialog();

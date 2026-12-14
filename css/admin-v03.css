@@ -467,3 +467,18 @@
  .pa [aria-label="Período"]>strong{flex:auto;text-align:center}
  .pa [aria-label="Período"] button[data-pa]{flex:0 0 auto}
 }
+
+/* Celular da loja */
+.store-panel{max-width:780px;margin:auto;padding:16px;overflow-wrap:anywhere;color:var(--ink)}
+.store-panel code{display:block;padding:12px;background:var(--bg);user-select:all;font-size:1.1rem}
+#storeConsole{padding-bottom:calc(48px + env(safe-area-inset-bottom))}
+#storeConsole header,#storeConsole nav{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px}
+#storeConsole nav{position:sticky;top:0;background:var(--bg);padding:10px 0;z-index:2}
+#storeConsole button,#storeConsole input{min-height:44px;max-width:100%;padding:8px;font-size:15px;margin:3px 0}
+#storeConsole nav button{flex:auto}
+#storeConsole button[aria-pressed=true]{color:#fff;background:#26221c;border-color:var(--gold)}
+#storeConsole h1{font-size:1.7rem}
+#storeConsole h2{font-size:1.1rem;margin:10px 0}
+#storeConsole article{border:1px solid var(--line);border-radius:16px;background:var(--panel);padding:16px;margin:14px 0}
+#storeConsole label,#storeConsole input,#storeConsole img,#storeConsole video{display:block;width:100%;margin:12px 0}
+#storeConsole p{white-space:pre-wrap;line-height:1.45}

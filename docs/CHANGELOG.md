@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-14 — Acesso operacional da loja (20261214-23)
+
+- Login pelo mesmo e-mail visível com senha operacional gerada em Equipe, autenticação interna separada e sessão limitada ao celular. Vínculo inicial sem senha e sem usuário até a ativação por um proprietário.
+- Produtos, agenda, conteúdo autorizado, legendas, download de artes finais, envio de referências e confirmação de postagem. Restrições de acesso no banco e no acervo. Nenhuma alteração de vitrine ou do Auth global.
+- Migração luff_store_access e função luff-store-access. Reversão da interface para stable-20261213-22 mantendo proteção dos dados. [Instruções, testes e reversão](ACESSO-LOJA.md).
+
 ## 2026-12-13 — LUFF Labs 4.3 · Planner avançado (20261213-22)
 
 - Etapa 4.2 homologada no iPhone pelo responsável, 20/20. Referência stable-20261213-21 preservada.
