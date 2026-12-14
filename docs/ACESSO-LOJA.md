@@ -1,6 +1,18 @@
 # LUFF · Acesso operacional do celular da loja
 
-Versão 20261214-23. Base anterior 7b8aaddd7d9043c3c46338975b533e5cacfc46e3 em stable-20261213-22. Entrega independente do Planner e do Labs.
+Versão inicial 20261214-23. Base anterior 7b8aaddd7d9043c3c46338975b533e5cacfc46e3 em stable-20261213-22. Entrega independente do Planner e do Labs.
+
+## Correção 20261214-24 em 14/12/2026
+
+Duas tentativas no Windows às 17h26 e 17h28 de Brasília registraram OPTIONS 200 sem POST visível na função. O contador de tentativas permaneceu zerado. A origem exata da interrupção não foi confirmada.
+
+O módulo operacional envia POST simples por fetch para a mesma função, com JSON em texto ou FormData para fotos. A função já lê esse corpo e valida origem, vínculo, senha ou sessão. O navegador omite cookies e recusa redirecionamentos. Ações de gestão continuam no cliente autenticado do proprietário. Não repetir automaticamente gravações. Distinguir erro de rede, credenciais, limite e sessão inválida. Preservar sessão durante falha transitória de leitura.
+
+Validação antes da publicação em Chromium com respostas simuladas nos dois perfis, incluindo login, rede, 401, 429, 503, sessão vencida, foto, confirmação, saída, Equipe e regressão do Planner. O teste de transporte com o módulo local e serviço real recebeu 401 para lista sem sessão válida e a consulta de gestão sem autorização recebeu 403. No teste Chromium isolado foi aceita a certificação do proxy de testes apenas no navegador temporário. Nenhuma alteração de TLS na aplicação. Falta homologar com as credenciais reais nos aparelhos dos usuários.
+
+### Reverter somente a correção
+
+Base verificada em stable-20261214-23, commit c6b63b7de1bc58b24552f724582b36696c4b8fa3. Localizar o commit pelo título “LUFF 20261214-24”, aplicar git revert ao commit da correção e publicar em master. Verificar Pages, versão exibida e login do proprietário. A falha do notebook pode retornar. Preservar banco, conta, senha, políticas e função. Não executar o roteiro de retirada completa abaixo para reverter apenas este ajuste.
 
 ## Ativação
 
@@ -23,7 +35,7 @@ O aparelho consulta nomes, preços e disponibilidade, incluindo rascunhos identi
 - Banco real em transação revertida com membro sintético. Acesso direto a clientes, vendas, membros, conteúdo, mídias e objetos do bucket retornou zero. Leitura do proprietário preservada. Endpoint sem sessão recusado.
 - Depois da ativação conferir os dois logins em aparelhos distintos, busca de produto, ausência de dados internos, visualização de arte final e legenda. Usar uma ficha de teste para envio de referência, conferir no painel administrativo e confirmar somente publicações já feitas. Testar suspensão e reativação. Não houve login com senha real na implantação.
 
-## Reversão em ordem segura
+## Reversão completa do acesso operacional em ordem segura
 
 1. Suspender o membro operacional pelo proprietário. Se a função falhar, desativar a sessão via SQL abaixo no projeto da LUFF. Preservar o histórico e as mídias.
 2. Reverter o commit desta entrega por git revert, sem reset da branch. Preservar alterações posteriores e conferir a execução do Pages. O painel anterior continua usando o login Auth normal. Confirmar o acesso do proprietário.

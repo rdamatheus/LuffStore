@@ -150,8 +150,15 @@ async function audit(action, entityType, entityId=null, metadata={}){
   await supabase.from('audit_logs').insert({tenant_id:state.tenant.id,actor_user_id:state.session.user.id,action,entity_type:entityType,entity_id:entityId,metadata});
 }
 
-const storeModule=()=>import('./store-access.js?v=20261214-23');
+const storeModule=()=>import('./store-access.js?v=20261214-24');
 const storeFormat=password=>/^Loja-[0-9a-f]{18}!A7$/.test(password);
+function storeMessage(err){
+  if(err?.status===429)return 'Muitas tentativas. Aguarde 5 minutos antes de tentar novamente.';
+  if(err?.status===401)return err.stage==='login'?'Confira o e-mail e a senha da loja.':'Sessão da loja expirada ou encerrada. Entre novamente.';
+  if(err?.status===403)return 'Acesso da loja não autorizado. Consulte o proprietário.';
+  if(!err?.status)return 'Não foi possível conectar ao painel da loja. Verifique a conexão e recarregue a página.';
+  return 'Serviço da loja indisponível. Tente novamente mais tarde.';
+}
 async function bootstrapSession(){
   const {data:{session},error}=await supabase.auth.getSession();
   if(recoverySession) return;
@@ -163,7 +170,7 @@ async function bootstrapSession(){
   if(!session&&!error){
     try{
       if(sessionStorage.getItem('luff-store-access-v1')&&await (await storeModule()).storeLogin(supabase))return;
-    }catch{return showLogin('Sessão da loja indisponível. Entre novamente.');}
+    }catch(err){return showLogin(storeMessage(err));}
   }
   if(error || !session) return showLogin();
   try { await authorize(session); } catch(e){ console.error(e); await supabase.auth.signOut(); showLogin('Sua conta não possui acesso ativo ao painel LUFF.'); }
@@ -221,7 +228,7 @@ loginForm.addEventListener('submit', async e=>{
     if(storeFormat($('#password').value)){
       try{
         await (await storeModule()).storeLogin(supabase,{email:$('#email').value.trim(),password:$('#password').value});
-      }catch{loginError.textContent='Acesso indisponível. Confira e-mail e senha ou tente novamente mais tarde.';}
+      }catch(err){loginError.textContent=storeMessage(err);}
       return;
     }
     const {data,error}=await supabase.auth.signInWithPassword({email:$('#email').value.trim(),password:$('#password').value});
@@ -1004,7 +1011,7 @@ async function renderTeam(request){
   content.innerHTML=`<div class="callout"><strong>Acesso interno:</strong> não existe cadastro público. Somente o Owner cria contas e define permissões.</div><section class="panel"><div class="panel-head"><div><h2>Equipe e permissões</h2><p>Owner, Manager e Staff.</p></div><button class="btn primary" data-action="new-user">Novo usuário</button></div><div class="table-wrap"><table><thead><tr><th>Usuário</th><th>E-mail</th><th>Papel</th><th>Status</th><th>Último acesso</th><th></th></tr></thead><tbody>${users.map(u=>`<tr><td><strong>${esc(u.display_name)}</strong></td><td>${esc(u.email||'—')}</td><td><span class="badge dark">${esc(roleLabels[u.role]||u.role)}</span></td><td>${esc(statusLabels[u.status]||u.status)}</td><td>${dtBR(u.last_sign_in_at)}</td><td><div class="row-actions"><button class="btn small secondary" data-action="edit-user" data-id="${u.user_id}" data-json="${esc(JSON.stringify(u))}">Editar</button><button class="btn small secondary" data-action="password-user" data-id="${u.user_id}">Senha</button></div></td></tr>`).join('')}</tbody></table></div></section>`;
   const storeHost=document.createElement('div');content.prepend(storeHost);
   try{await (await storeModule()).setupStore(supabase,storeHost);}
-  catch{storeHost.textContent='Gestão do celular da loja indisponível.';}
+  catch(err){storeHost.textContent=[401,403].includes(err.status)?'Sessão de proprietário inválida ou sem permissão. Entre novamente.':'Gestão do celular da loja indisponível.';}
 }
 
 async function renderLogs(request){ const {data,error}=await supabase.from('audit_logs').select('*').eq('tenant_id',state.tenant.id).order('created_at',{ascending:false}).limit(200);if(!adminScrollCurrent(request))return;if(error)throw error;content.innerHTML=`<section class="panel"><div class="panel-head"><div><h2>Auditoria</h2><p>Últimas 200 ações registradas.</p></div></div>${(data||[]).length?`<div class="table-wrap"><table><thead><tr><th>Data</th><th>Ação</th><th>Entidade</th><th>Usuário</th></tr></thead><tbody>${data.map(l=>`<tr><td>${dtBR(l.created_at)}</td><td><strong>${esc(l.action)}</strong></td><td>${esc(l.entity_type)}</td><td>${esc(l.actor_user_id||'Sistema')}</td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Nenhum log.</div>'}</section>`; }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-14 — Login do celular da loja (20261214-24)
+
+- POST direto para operações da loja sem credenciais administrativas. Gestão autenticada preservada. Mensagens distintas para rede, autenticação, limite e sessão vencida.
+- Testes dos dois perfis e instruções de reversão em docs/ACESSO-LOJA.md. Base stable-20261214-23. Sem alteração de dados ou função.
+
 ## 2026-12-14 — Acesso operacional da loja (20261214-23)
 
 - Login pelo mesmo e-mail visível com senha operacional gerada em Equipe, autenticação interna separada e sessão limitada ao celular. Vínculo inicial sem senha e sem usuário até a ativação por um proprietário.

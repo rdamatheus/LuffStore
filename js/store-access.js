@@ -5,10 +5,31 @@ const money=x=>x==null?'Preço a confirmar':Number(x).toLocaleString('pt-BR',{st
 const labels={planned:'Planejado',production:'Em produção',ready:'Pronto',scheduled:'Agendado',published:'Publicado'};
 const date=d=>d?new Date(d).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'}):'Sem data';
 const button=(key,label,id='')=>`<button type="button" class="btn secondary" data-op="${key}" data-key="${html(id)}">${html(label)}</button>`;
+import { SUPABASE_URL } from './luff-config.js';
+// Only owner actions use the authenticated Supabase client.
 async function call(client,body){
  const {data,error}=await client.functions.invoke('luff-store-access',{body});
  if(error||data?.error||!data)throw Object.assign(Error('Operação indisponível'),{status:error?.context?.status});
  return data;
+}
+// This endpoint reads JSON from the body regardless of MIME type.
+// A simple POST avoids preflight and never sends an owner token or cookies.
+async function storeRequest(body){
+ const form=body instanceof FormData;
+ const stage=form?body.get('action'):body.action;
+ const failure=status=>Object.assign(Error('Falha no acesso da loja'),{stage,status});
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),form?90000:25000);
+ try{
+  const res=await fetch(new URL('/functions/v1/luff-store-access',SUPABASE_URL),{
+   method:'POST',body:form?body:JSON.stringify(body),credentials:'omit',
+   redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal
+  });
+  if(!res.ok)throw failure(res.status);
+  const data=await res.json().catch(()=>null);
+  if(!data||data.error)throw failure(502);
+  return data;
+ }finally{clearTimeout(timer);}
 }
 export async function setupStore(client,host){
  const info=await call(client,{action:'info'});
@@ -36,7 +57,11 @@ export async function setupStore(client,host){
    msg.textContent='Senha da loja (inclua Loja- e todos os caracteres)';
    const code=document.createElement('code');code.textContent=result.password;msg.append(code);
    b.disabled=false;b.textContent='Ocultar e atualizar equipe';b.onclick=()=>location.reload();
-  }catch{msg.textContent='Não foi possível confirmar a alteração. Atualize a equipe antes de tentar novamente.';}
+  }catch(err){
+   msg.textContent=[401,403].includes(err.status)
+    ?'Sessão de proprietário inválida ou sem permissão. Entre novamente e confira a Equipe.'
+    :'Não foi possível confirmar a alteração. Atualize a equipe antes de tentar novamente.';
+  }
  };
 }
 
@@ -58,15 +83,15 @@ async function photo(file){
 export async function storeLogin(client,credentials){
  let session;
  if(credentials){
-  const result=await call(client,{action:'login',...credentials});
+  const result=await storeRequest({action:'login',...credentials});
   session=result.session;
-  if(!session)throw Error();
+  if(typeof session!=='string'||session.length!==64)throw Object.assign(Error(),{status:502});
   sessionStorage.setItem(storageKey,session);
  }else session=sessionStorage.getItem(storageKey);
  if(!session)return false;
- const send=(action,params={})=>call(client,{action,session,...params});
+ const send=(action,params={})=>storeRequest({action,session,...params});
  let data;
- try{data=await send('list');}catch(e){sessionStorage.removeItem(storageKey);throw e;}
+ try{data=await send('list');}catch(e){if([401,403].includes(e.status))sessionStorage.removeItem(storageKey);throw e;}
  const root=document.createElement('main');
  root.className='store-panel';
  root.id='storeConsole';
@@ -126,7 +151,7 @@ export async function storeLogin(client,credentials){
       if(!input.files.length){alert('Selecione a foto do produto.');return;}
       const fd=new FormData();fd.set('session',session);fd.set('action',op);fd.set('id',id);
       fd.set('photo',await photo(input.files[0]),'produto.jpg');
-      const r=await call(client,fd);input.value='';alert(r.duplicate?'Foto já vinculada.':'Foto enviada como referência.');return;
+      const r=await storeRequest(fd);input.value='';alert(r.duplicate?'Foto já vinculada.':'Foto enviada como referência.');return;
     }
     if(op==='download'||op==='preview'){
       const {url}=await send('download',{id,save:op==='download'});
@@ -146,7 +171,7 @@ export async function storeLogin(client,credentials){
     }
     data=await send('list');render();
    }catch(err){
-    if(err.status===401)return exit();
+    if(err.status===401){alert('Sessão da loja expirada ou encerrada. Entre novamente.');return exit();}
     alert(op==='reference'?'Confira o arquivo e tente enviar uma imagem menor em JPEG.':'Não foi possível concluir. Atualize a lista.');
    }finally{b.disabled=false;}
  };
